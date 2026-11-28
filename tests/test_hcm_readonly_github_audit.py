@@ -25,6 +25,19 @@ def gh_api_commands(source: str) -> list[str]:
 
 
 class ReadOnlyAuditScriptTests(unittest.TestCase):
+    def test_secret_scanning_alerts_are_redacted_before_retention(self):
+        self.assertIn(
+            "secret-scanning/alerts?per_page=100&hide_secret=true",
+            SOURCE,
+        )
+        self.assertIn(
+            "map(map(del(.secret, .metadata)))",
+            SOURCE,
+        )
+        self.assertIn(
+            "secret_scanning_alerts.json",
+            SOURCE,
+        )
     def test_review_branch_name_is_encoded_in_both_api_paths(self):
         self.assertGreaterEqual(SOURCE.count("branches/review%2Ftype1-v4-remediation"), 2)
         self.assertNotRegex(SOURCE, r"branches/review/type1-v4-remediation")
