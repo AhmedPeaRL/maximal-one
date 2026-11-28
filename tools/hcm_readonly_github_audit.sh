@@ -100,11 +100,36 @@ capture_single "repos/$REPO/actions/workflows/380113480" "acquire_secondary_work
 # not silently treated as an empty alert list.
 capture_paginated "repos/$REPO/dependabot/alerts?per_page=100" "dependabot_alerts"
 capture_paginated "repos/$REPO/code-scanning/alerts?per_page=100" "code_scanning_alerts"
-capture_paginated "repos/$REPO/secret-scanning/alerts?per_page=100" "secret_scanning_alerts"
+capture_paginated "repos/$REPO/secret-scanning/alerts?per_page=100&hide_secret=true" "secret_scanning_alerts"
 
 for name in dependabot_alerts code_scanning_alerts secret_scanning_alerts; do
   if [[ "$(cat "$OUT/${name}.access.txt")" == "AVAILABLE" ]]; then
-    jq '[.[][]?]' "$OUT/${name}.pages.json" >"$OUT/${name}.json"
+    if [[ "$name" == "secret_scanning_alerts" ]]; then
+      sanitized="$OUT/${name}.pages.sanitized.json"
+
+      jq 'map(map(del(.secret, .metadata)))' \
+        "$OUT/${name}.pages.json" > "$sanitized"
+
+      mv "$sanitized" "$OUT/${name}.pages.json"
+
+      jq '[.[][]? | {
+        number,
+        created_at,
+        updated_at,
+        state,
+        resolution,
+        secret_type,
+        secret_type_display_name,
+        validity,
+        publicly_leaked,
+        multi_repo,
+        push_protection_bypassed,
+        html_url
+      }]' "$OUT/${name}.pages.json" > "$OUT/${name}.json"
+    else
+      jq '[.[][]?]' "$OUT/${name}.pages.json" > "$OUT/${name}.json"
+    fi
+  
     jq '{
       total: length,
       by_state: (group_by(.state // .resolution // "unspecified")
@@ -140,7 +165,11 @@ Review these files:
 - orphan_workflow_398736460.json and acquire_secondary_workflow_380113480.json
 - dependabot_alerts.json and dependabot_alerts_summary.json
 - code_scanning_alerts.json and code_scanning_alerts_summary.json
-- secret_scanning_alerts.json and secret_scanning_alerts_summary.json
+- secret_scanning_alerts.json
+  - Requested with hide_secret=true.
+  - Literal secret and metadata fields are removed before retention.
+  - Treat the complete audit directory as confidential.
+- secret_scanning_alerts_summary.json
 - actions_permissions.json, workflow_permissions.json
 - rulesets.pages.json
 - main_branch.json, review_branch.json
