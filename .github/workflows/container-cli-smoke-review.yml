@@ -68,6 +68,18 @@ jobs:
           IMAGE_NAME: maximal-one-cli:${{ github.sha }}
         run: |
           set -euo pipefail
+          docker run --rm \
+            --cpus=1 \
+            --memory=1g \
+            --memory-swap=1g \
+            --pids-limit=64 \
+            --network=none \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            "$IMAGE_NAME" --help
           docker run --rm "$IMAGE_NAME" --help | tee /tmp/container-cli-help.txt
           grep -q -- '--seed' /tmp/container-cli-help.txt
           docker run --rm --entrypoint python "$IMAGE_NAME" -c \
