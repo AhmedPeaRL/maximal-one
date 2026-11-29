@@ -69,7 +69,10 @@ class ContainerSmokeContractTests(unittest.TestCase):
 
     def test_host_canary_is_checked_without_being_mounted(self):
         self.assertIn("hcm-host-secret-canary.txt", WORKFLOW)
-        self.assertIn("docker export", WORKFLOW)
+        self.assertRegex(
+            WORKFLOW,
+            r'\[\s*"docker"\s*,\s*"export"\s*,',
+        )
         self.assertIn("host-canary-absence.json", WORKFLOW)
         self.assertIn("host_bind_mounts", WORKFLOW)
 
@@ -85,12 +88,26 @@ class ContainerSmokeContractTests(unittest.TestCase):
         self.assertIn("retention-days: 90", WORKFLOW)
 
     def test_container_is_called_only_by_explicit_review_input(self):
-        self.assertIn("run_container_smoke", CALLER)
+        self.assertIn(
+            "if: ${{ inputs.run_container_smoke == true }}",
+            CALLER,
+        )
+        self.assertIn("needs: preflight", CALLER)
         self.assertIn(
             "uses: ./.github/workflows/container-cli-smoke-review.yml",
             CALLER,
         )
         self.assertIn("review_only: true", CALLER)
+
+    def test_dependency_inventory_uses_valid_local_reusable_path(self):
+        self.assertIn(
+            "uses: ./.github/workflows/dependency-vulnerability-inventory.yml",
+            CALLER,
+        )
+        self.assertNotIn(
+            "uses: $/.github/workflows/",
+            CALLER,
+        )
 
 
 if __name__ == "__main__":
