@@ -93,6 +93,7 @@ jobs:
           import os
           import socket
           from pathlib import Path
+          import errno
 
           assert os.getuid() == 10001, "Unexpected runtime UID"
 
@@ -107,8 +108,10 @@ jobs:
 
           try:
               Path("/app/.hcm-readonly-probe").write_text("probe")
-          except OSError:
-              pass
+          except OSError as exc:
+              assert exc.errno in (errno.EROFS, errno.EACCES), (
+                  f"/app write failed for an unrelated reason: {exc!r}"
+              )
           else:
               raise AssertionError("/app is writable")
 
@@ -120,8 +123,13 @@ jobs:
           sock.settimeout(1)
           try:
               sock.connect(("1.1.1.1", 443))
-          except OSError:
-              pass
+          except OSError as exc:
+              assert exc.errno in (
+                  errno.ENETUNREACH,
+                  errno.EHOSTUNREACH,
+                  errno.EPERM,
+                  errno.EACCES,
+              ), f"Network probe failed for an unrelated reason: {exc!r}"
           else:
               raise AssertionError("External network connection succeeded")
           finally:
