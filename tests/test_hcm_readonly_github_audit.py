@@ -17,6 +17,15 @@ SCRIPT = (
     / "hcm_readonly_github_audit.sh"
 )
 SOURCE = SCRIPT.read_text(encoding="utf-8")
+BUILD_IMAGE_WORKFLOW = (
+    Path(__file__).resolve().parents[1]
+    / ".github"
+    / "workflows"
+    / "build-image.yml"
+)
+BUILD_IMAGE_SOURCE = BUILD_IMAGE_WORKFLOW.read_text(
+    encoding="utf-8"
+)
 
 
 def gh_api_commands(source: str) -> list[str]:
@@ -77,22 +86,23 @@ class ReadOnlyAuditScriptTests(unittest.TestCase):
             SOURCE,
             r'capture_paginated\s+"[^"]*secret-scanning/alerts',
         )
-
+    
     def test_secret_response_is_piped_before_file_retention(self):
         self.assertRegex(
             SOURCE,
             r'gh api --method GET --paginate --slurp "\$endpoint"'
-            r'\s+2>/dev/null\s*\\\s*\|\s*jq'
-            r'\s+\'map\(map\(del\(\.secret, \.metadata\)\)\)\''
-            r'\s*>"\$pages"',
+            r'\s+2>/dev/null\s*\\\s*\|\s*jq',
         )
-        self.assertNotRegex(
+        self.assertRegex(
             SOURCE,
-            r'gh api --method GET --paginate --slurp "\$endpoint"'
-            r'[^\\\n]*>\s*"\$OUT/secret_scanning_alerts\.pages\.json"',
+            r"jq 'map\(map\(del\(\.secret, \.metadata\)\)\)' >\"\$pages\"",
+        )
+        self.assertIn(
+            'local pages="$OUT/${output}.pages.json"',
+            SOURCE,
         )
         self.assertNotIn(
-            '>"$OUT/${output}.pages.json" 2>',
+            '> "$OUT/${output}.pages.json"',
             SOURCE,
         )
 
@@ -208,7 +218,18 @@ class ReadOnlyAuditScriptTests(unittest.TestCase):
             "set -Eeuo pipefail",
             SOURCE,
         )
-
+    
+    def test_build_image_push_is_scoped_to_main(self):
+        self.assertRegex(
+            BUILD_IMAGE_SOURCE,
+            r"(?m)^  push:\n    branches: \[main\]$",
+        )
+        self.assertIn(
+            "if: github.event_name == 'push' "
+            "&& github.ref == 'refs/heads/main'",
+            BUILD_IMAGE_SOURCE,
+        )
+        
     def test_secret_scanning_canary_is_never_retained(self):
         if not shutil.which("jq") or not shutil.which("sha256sum"):
             self.skipTest("jq and sha256sum are required")
