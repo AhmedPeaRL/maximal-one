@@ -134,6 +134,23 @@ class ContainerSmokeContractTests(unittest.TestCase):
             CALLER,
             r"(?m)^[ \t]*uses:[ \t]*\$/\.github/workflows/",
         )
+    
+    def test_actionlint_inventory_fails_closed_on_find_error_or_empty_target(self):
+        match = re.search(
+            r"(?ms)^      - name: Run actionlint on exact target workflows\n"
+            r"(?P<step>.*?)(?=^      - name: Run zizmor on exact target workflows)",
+            CALLER,
+        )
+        self.assertIsNotNone(match)
+
+        step = match.group("step")
+        self.assertIn("set -o pipefail", step)
+        self.assertIn("FIND_CODE=$?", step)
+        self.assertIn(
+            '[[ "$FIND_CODE" -ne 0 || -z "$FIRST_WORKFLOW" ]]',
+            step,
+        )
+        self.assertIn("CODE=2", step)
 
 
 if __name__ == "__main__":
