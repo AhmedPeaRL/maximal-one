@@ -1,0 +1,97 @@
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+WORKFLOW = (
+    ROOT
+    / ".github"
+    / "workflows"
+    / "container-cli-smoke-review.yml"
+).read_text(encoding="utf-8")
+
+CALLER = (
+    ROOT
+    / ".github"
+    / "workflows"
+    / "software-assurance-exact-commit-v1.yml"
+).read_text(encoding="utf-8")
+
+
+class ContainerSmokeContractTests(unittest.TestCase):
+
+    def test_app_probe_requires_erofs_only(self):
+        self.assertRegex(
+            WORKFLOW,
+            r"assert\s+exc\.errno\s*==\s*errno\.EROFS",
+        )
+        self.assertNotRegex(
+            WORKFLOW,
+            r"errno\.(?:EACCES|EPERM)",
+        )
+
+    def test_network_probe_requires_expected_unreachable_errors(self):
+        match = re.search(
+            r"sock\.connect.*?finally:",
+            WORKFLOW,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+
+        block = match.group(0)
+        self.assertIn("errno.ENETUNREACH", block)
+        self.assertIn("errno.EHOSTUNREACH", block)
+        self.assertNotRegex(
+            block,
+            r"errno\.(?:EACCES|EPERM)",
+        )
+
+    def test_docker_network_mode_is_independently_inspected(self):
+        self.assertIn(
+            'assert host["NetworkMode"] == "none"',
+            WORKFLOW,
+        )
+
+    def test_image_identity_is_bound_to_exact_commit(self):
+        self.assertIn(
+            "org.opencontainers.image.revision",
+            WORKFLOW,
+        )
+        self.assertIn("GITHUB_SHA", WORKFLOW)
+        self.assertIn("image-identity.json", WORKFLOW)
+        self.assertIn("image-inspect.json", WORKFLOW)
+
+    def test_complete_dpkg_inventory_is_retained(self):
+        self.assertIn("dpkg-query", WORKFLOW)
+        self.assertIn("evidence/dpkg-query.txt", WORKFLOW)
+        self.assertIn("dpkg_inventory_sha256", WORKFLOW)
+
+    def test_host_canary_is_checked_without_being_mounted(self):
+        self.assertIn("hcm-host-secret-canary.txt", WORKFLOW)
+        self.assertIn("docker export", WORKFLOW)
+        self.assertIn("host-canary-absence.json", WORKFLOW)
+        self.assertIn("host_bind_mounts", WORKFLOW)
+
+    def test_storage_claims_are_explicit_and_bounded(self):
+        self.assertIn("ReadonlyRootfs", WORKFLOW)
+        self.assertIn("ShmSize", WORKFLOW)
+        self.assertIn("writable_layer_disk_quota", WORKFLOW)
+        self.assertIn("runner_host_disk_quota", WORKFLOW)
+        self.assertIn("NOT_ESTABLISHED", WORKFLOW)
+
+    def test_complete_evidence_is_uploaded(self):
+        self.assertIn("evidence/", WORKFLOW)
+        self.assertIn("retention-days: 90", WORKFLOW)
+
+    def test_container_is_called_only_by_explicit_review_input(self):
+        self.assertIn("run_container_smoke", CALLER)
+        self.assertIn(
+            "uses: ./.github/workflows/container-cli-smoke-review.yml",
+            CALLER,
+        )
+        self.assertIn("review_only: true", CALLER)
+
+
+if __name__ == "__main__":
+    unittest.main()
