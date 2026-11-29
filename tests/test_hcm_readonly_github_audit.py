@@ -220,10 +220,29 @@ class ReadOnlyAuditScriptTests(unittest.TestCase):
         )
     
     def test_build_image_push_is_scoped_to_main(self):
+        push_match = re.search(
+            r"(?ms)^  push:\n(?P<body>.*?)(?=^  [A-Za-z_]+:|^\S|\Z)",
+            BUILD_IMAGE_SOURCE,
+        )
+        self.assertIsNotNone(push_match)
+
+        push_body = push_match.group("body")
+        self.assertEqual(
+            re.findall(r"(?m)^    ([A-Za-z_]+):", push_body),
+            ["branches"],
+        )
+        self.assertEqual(
+            re.findall(r"(?m)^      -\s*([^\s#]+)", push_body),
+            ["main"],
+        )
+
         self.assertRegex(
             BUILD_IMAGE_SOURCE,
-            r"(?m)^  push:\n    branches: \[main\]$",
+            r"(?ms)^  pull_request:\n"
+            r"    branches:\n"
+            r"      - main[ \t]*$",
         )
+
         self.assertIn(
             "if: github.event_name == 'push' "
             "&& github.ref == 'refs/heads/main'",
