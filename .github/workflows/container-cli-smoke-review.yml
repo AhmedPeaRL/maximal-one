@@ -205,16 +205,22 @@ jobs:
 
           CANARY_FILE="$RUNNER_TEMP/hcm-host-secret-canary.txt"
           ROOTFS_TAR="$RUNNER_TEMP/hcm-container-rootfs.tar"
+          CID=""
+
+          cleanup() {
+            if [[ -n "$CID" ]]; then
+              docker rm -f "$CID" >/dev/null 2>&1 || true
+            fi
+
+            rm -f "$CANARY_FILE" "$ROOTFS_TAR"
+          }
+
+          trap cleanup EXIT
+
           CID="$(docker create "${DOCKER_ARGS[@]}" \
             --entrypoint python "$IMAGE_NAME" \
             -c 'import time; time.sleep(60)')"
-
-          cleanup() {
-            docker rm -f "$CID" >/dev/null 2>&1 || true
-            rm -f "$CANARY_FILE" "$ROOTFS_TAR"
-          }
-          trap cleanup EXIT
-
+            
           python3 - "$CANARY_FILE" <<'PY'
           import os
           import secrets
