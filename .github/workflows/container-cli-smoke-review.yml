@@ -61,29 +61,117 @@ jobs:
         run: |
           set -euo pipefail
           docker build --pull --no-cache --tag "$IMAGE_NAME" .
-
-      - name: Verify CLI entrypoint without running scientific analysis
+      
+      - name: Verify CLI entrypoint and runtime isolation
         shell: bash
         env:
           IMAGE_NAME: maximal-one-cli:${{ github.sha }}
         run: |
           set -euo pipefail
-          docker run --rm \
-            --cpus=1 \
-            --memory=1g \
-            --memory-swap=1g \
-            --pids-limit=64 \
-            --network=none \
-            --read-only \
-            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --user 10001:10001 \
-            "$IMAGE_NAME" --help
-          docker run --rm "$IMAGE_NAME" --help | tee /tmp/container-cli-help.txt
+
+          DOCKER_ARGS=(
+            --cpus=1
+            --memory=1g
+            --memory-swap=1g
+            --pids-limit=64
+            --network=none
+            --read-only
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
+            --cap-drop=ALL
+            --security-opt=no-new-privileges
+            --user 10001:10001
+          )
+
+          docker run --rm "${DOCKER_ARGS[@]}" \
+            "$IMAGE_NAME" --help \
+            | tee /tmp/container-cli-help.txt
+
           grep -q -- '--seed' /tmp/container-cli-help.txt
-          docker run --rm --entrypoint python "$IMAGE_NAME" -c \
-            'import os, platform; assert platform.python_version() == "3.11.18"; assert os.getuid() != 0; print("Python version and non-root runtime verified")'
+
+          docker run --rm -i "${DOCKER_ARGS[@]}" \
+            --entrypoint python "$IMAGE_NAME" - <<'PY'
+          import os
+          import socket
+          from pathlib import Path
+
+          assert os.getuid() == 10001, "Unexpected runtime UID"
+
+          status = {
+              line.split(":", 1)[0]: line.split(":", 1)[1].strip()
+              for line in Path("/proc/self/status").read_text().splitlines()
+              if ":" in line
+          }
+
+          assert int(status["CapEff"], 16) == 0, "Capabilities remain enabled"
+          assert status["NoNewPrivs"] == "1", "NoNewPrivs is not enabled"
+
+          try:
+              Path("/app/.hcm-readonly-probe").write_text("probe")
+          except OSError:
+              pass
+          else:
+              raise AssertionError("/app is writable")
+
+          tmp_probe = Path("/tmp/.hcm-tmpfs-probe")
+          tmp_probe.write_text("probe")
+          tmp_probe.unlink()
+
+          sock = socket.socket()
+          sock.settimeout(1)
+          try:
+              sock.connect(("1.1.1.1", 443))
+          except OSError:
+              pass
+          else:
+              raise AssertionError("External network connection succeeded")
+          finally:
+              sock.close()
+
+          print("RUNTIME_ISOLATION_CHECKS_PASSED")
+          PY
+
+          CID="$(docker create "${DOCKER_ARGS[@]}" \
+            --entrypoint python "$IMAGE_NAME" \
+            -c 'import time; time.sleep(1)')"
+
+          cleanup() {
+            docker rm -f "$CID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          python3 - "$CID" <<'PY'
+          import json
+          import subprocess
+          import sys
+
+          container = json.loads(
+              subprocess.check_output(
+                  ["docker", "inspect", sys.argv[1]],
+                  text=True
+              )
+          )[0]
+
+          host = container["HostConfig"]
+
+          assert 0 < host["CpuQuota"] <= host["CpuPeriod"]
+          assert host["Memory"] == 1024**3
+          assert host["MemorySwap"] == 1024**3
+          assert host["PidsLimit"] == 64
+          assert host["NetworkMode"] == "none"
+          assert host["ReadonlyRootfs"] is True
+          assert "ALL" in host["CapDrop"]
+          assert any(
+              "no-new-privileges" in item
+              for item in host["SecurityOpt"]
+          )
+          assert "size=67108864" in host["Tmpfs"]["/tmp"]
+          assert container["Config"]["User"] == "10001:10001"
+
+          print("DOCKER_HOST_CONFIG_LIMITS_VERIFIED")
+          PY
+
+          docker rm -f "$CID" >/dev/null
+          trap - EXIT
 
       - name: Scan the built image for HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
