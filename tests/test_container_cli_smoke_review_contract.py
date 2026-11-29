@@ -21,6 +21,30 @@ CALLER = (
 
 class ContainerSmokeContractTests(unittest.TestCase):
 
+    def test_cleanup_trap_precedes_container_and_canary_creation(self):
+        start = WORKFLOW.index(
+            'CANARY_FILE="$RUNNER_TEMP/hcm-host-secret-canary.txt"'
+        )
+        end = WORKFLOW.index(
+            'docker start "$CID"',
+            start,
+        )
+        block = WORKFLOW[start:end]
+
+        self.assertLess(
+            block.index('CID=""'),
+            block.index("trap cleanup EXIT"),
+        )
+        self.assertLess(
+            block.index("trap cleanup EXIT"),
+            block.index('CID="$(docker create'),
+        )
+        self.assertLess(
+            block.index("trap cleanup EXIT"),
+            block.index('path.write_text('),
+        )
+        self.assertIn('if [[ -n "$CID" ]]', block)
+    
     def test_app_probe_requires_erofs_only(self):
         self.assertRegex(
             WORKFLOW,
@@ -100,13 +124,15 @@ class ContainerSmokeContractTests(unittest.TestCase):
         self.assertIn("review_only: true", CALLER)
 
     def test_dependency_inventory_uses_valid_local_reusable_path(self):
-        self.assertIn(
-            "uses: ./.github/workflows/dependency-vulnerability-inventory.yml",
+        self.assertRegex(
             CALLER,
+            r"(?m)^[ \t]*uses:[ \t]*\./\.github/workflows/"
+            r"dependency-vulnerability-inventory\.yml[ \t]*$",
         )
-        self.assertNotIn(
-            "uses: $/.github/workflows/",
+
+        self.assertNotRegex(
             CALLER,
+            r"(?m)^[ \t]*uses:[ \t]*\$/\.github/workflows/",
         )
 
 
