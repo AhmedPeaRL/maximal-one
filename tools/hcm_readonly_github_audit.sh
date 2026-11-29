@@ -50,6 +50,28 @@ capture_single() {
   fi
 }
 
+capture_secret_scanning() {
+  local endpoint="$1"
+  local output="secret_scanning_alerts"
+  local pages="$OUT/${output}.pages.json"
+
+  # IMPORTANT:
+  # Raw secret-scanning response is piped directly to jq.
+  # It is never written to a file or retained in stderr.
+  if gh api --method GET --paginate --slurp "$endpoint" 2>/dev/null \
+      | jq 'map(map(del(.secret, .metadata)))' >"$pages"; then
+    printf 'AVAILABLE\n' >"$OUT/${output}.access.txt"
+  else
+    rm -f "$pages"
+    jq -n '{
+      status: "UNAVAILABLE_OR_NOT_ENABLED_OR_FORBIDDEN_OR_REDACTION_FAILED",
+      detail: "Secret-scanning response unavailable or redaction failed; raw response was not retained."
+    }' >"$OUT/${output}.json"
+    printf 'UNAVAILABLE_OR_NOT_ENABLED_OR_FORBIDDEN_OR_REDACTION_FAILED\n' \
+      >"$OUT/${output}.access.txt"
+  fi
+}
+
 # Repository metadata and branch heads. Encode the slash so the Review branch
 # is treated as one branch-name path segment by the GitHub REST endpoint.
 capture_single "repos/$REPO" "repository"
@@ -100,18 +122,12 @@ capture_single "repos/$REPO/actions/workflows/380113480" "acquire_secondary_work
 # not silently treated as an empty alert list.
 capture_paginated "repos/$REPO/dependabot/alerts?per_page=100" "dependabot_alerts"
 capture_paginated "repos/$REPO/code-scanning/alerts?per_page=100" "code_scanning_alerts"
-capture_paginated "repos/$REPO/secret-scanning/alerts?per_page=100&hide_secret=true" "secret_scanning_alerts"
-
+capture_secret_scanning \
+  "repos/$REPO/secret-scanning/alerts?per_page=100&hide_secret=true"
+  
 for name in dependabot_alerts code_scanning_alerts secret_scanning_alerts; do
   if [[ "$(cat "$OUT/${name}.access.txt")" == "AVAILABLE" ]]; then
-    if [[ "$name" == "secret_scanning_alerts" ]]; then
-      sanitized="$OUT/${name}.pages.sanitized.json"
-
-      jq 'map(map(del(.secret, .metadata)))' \
-        "$OUT/${name}.pages.json" > "$sanitized"
-
-      mv "$sanitized" "$OUT/${name}.pages.json"
-
+        if [[ "$name" == "secret_scanning_alerts" ]]; then
       jq '[.[][]? | {
         number,
         created_at,
