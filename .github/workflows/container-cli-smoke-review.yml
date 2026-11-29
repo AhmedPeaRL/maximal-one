@@ -60,7 +60,73 @@ jobs:
           IMAGE_NAME: maximal-one-cli:${{ github.sha }}
         run: |
           set -euo pipefail
-          docker build --pull --no-cache --tag "$IMAGE_NAME" .
+          docker build --pull --no-cache \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --tag "$IMAGE_NAME" .
+
+      - name: Capture exact image identity and installed Debian packages
+        shell: bash
+        env:
+          IMAGE_NAME: maximal-one-cli:${{ github.sha }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p evidence
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+
+          IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE_NAME")"
+          SOURCE_SHA="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE_NAME")"
+
+          [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$SOURCE_SHA" = "$EXPECTED_SHA"
+
+          docker image inspect "$IMAGE_NAME" > evidence/image-inspect.json
+
+          docker run --rm \
+            --network=none \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --shm-size=16m \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --entrypoint dpkg-query \
+            "$IMAGE_NAME" \
+            -W -f='${binary:Package}\t${Version}\n' \
+            | LC_ALL=C sort > evidence/dpkg-query.txt
+
+          test -s evidence/dpkg-query.txt
+
+          IMAGE_ID="$IMAGE_ID" \
+          SOURCE_SHA="$SOURCE_SHA" \
+          IMAGE_NAME="$IMAGE_NAME" \
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          packages = Path("evidence/dpkg-query.txt").read_bytes()
+
+          evidence = {
+              "schema": "HCM_CONTAINER_IMAGE_IDENTITY_V1",
+              "image_ref": os.environ["IMAGE_NAME"],
+              "image_id": os.environ["IMAGE_ID"],
+              "source_commit": os.environ["SOURCE_SHA"],
+              "dpkg_inventory_sha256": hashlib.sha256(packages).hexdigest(),
+              "dpkg_inventory_bytes": len(packages),
+              "identity_binding": "org.opencontainers.image.revision"
+          }
+
+          Path("evidence/image-identity.json").write_text(
+              json.dumps(evidence, indent=2) + "\n",
+              encoding="utf-8"
+          )
+          PY
+
+          sha256sum evidence/dpkg-query.txt evidence/image-identity.json \
+            > evidence/SHA256SUMS
       
       - name: Verify CLI entrypoint and runtime isolation
         shell: bash
@@ -77,6 +143,7 @@ jobs:
             --network=none
             --read-only
             --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
+            --shm-size=16m
             --cap-drop=ALL
             --security-opt=no-new-privileges
             --user 10001:10001
@@ -109,8 +176,8 @@ jobs:
           try:
               Path("/app/.hcm-readonly-probe").write_text("probe")
           except OSError as exc:
-              assert exc.errno in (errno.EROFS, errno.EACCES), (
-                  f"/app write failed for an unrelated reason: {exc!r}"
+              assert exc.errno == errno.EROFS, (
+                  f"/app did not prove read-only filesystem semantics: {exc!r}"
               )
           else:
               raise AssertionError("/app is writable")
@@ -127,9 +194,7 @@ jobs:
               assert exc.errno in (
                   errno.ENETUNREACH,
                   errno.EHOSTUNREACH,
-                  errno.EPERM,
-                  errno.EACCES,
-              ), f"Network probe failed for an unrelated reason: {exc!r}"
+              ), f"Network isolation was not established: {exc!r}"
           else:
               raise AssertionError("External network connection succeeded")
           finally:
@@ -138,27 +203,50 @@ jobs:
           print("RUNTIME_ISOLATION_CHECKS_PASSED")
           PY
 
+          CANARY_FILE="$RUNNER_TEMP/hcm-host-secret-canary.txt"
+          ROOTFS_TAR="$RUNNER_TEMP/hcm-container-rootfs.tar"
+
+          python3 - "$CANARY_FILE" <<'PY'
+          import os
+          import secrets
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          path.write_text(
+              "HCM_HOST_SECRET_CANARY_" + secrets.token_hex(24),
+              encoding="utf-8"
+          )
+          os.chmod(path, 0o600)
+          PY
+
           CID="$(docker create "${DOCKER_ARGS[@]}" \
             --entrypoint python "$IMAGE_NAME" \
-            -c 'import time; time.sleep(1)')"
+            -c 'import time; time.sleep(60)')"
 
           cleanup() {
             docker rm -f "$CID" >/dev/null 2>&1 || true
+            rm -f "$CANARY_FILE" "$ROOTFS_TAR"
           }
           trap cleanup EXIT
 
-          python3 - "$CID" <<'PY'
+          docker start "$CID" >/dev/null
+
+          python3 - "$CID" "$CANARY_FILE" "$ROOTFS_TAR" "$GITHUB_SHA" <<'PY'
+          import hashlib
           import json
           import subprocess
           import sys
+          from pathlib import Path
 
-          container = json.loads(
-              subprocess.check_output(
-                  ["docker", "inspect", sys.argv[1]],
-                  text=True
-              )
-          )[0]
+          cid, canary_path, rootfs_tar, expected_sha = sys.argv[1:]
+          canary = Path(canary_path).read_text(encoding="utf-8").strip()
 
+          raw = subprocess.check_output(
+              ["docker", "inspect", cid],
+              text=True
+          )
+          container = json.loads(raw)[0]
           host = container["HostConfig"]
 
           assert 0 < host["CpuQuota"] <= host["CpuPeriod"]
@@ -167,19 +255,105 @@ jobs:
           assert host["PidsLimit"] == 64
           assert host["NetworkMode"] == "none"
           assert host["ReadonlyRootfs"] is True
-          assert "ALL" in host["CapDrop"]
+          assert "ALL" in (host.get("CapDrop") or [])
           assert any(
               "no-new-privileges" in item
-              for item in host["SecurityOpt"]
+              for item in (host.get("SecurityOpt") or [])
           )
-          assert "size=67108864" in host["Tmpfs"]["/tmp"]
+
+          tmpfs = host.get("Tmpfs") or {}
+          assert "size=67108864" in tmpfs.get("/tmp", "")
+          assert host["ShmSize"] == 16 * 1024 * 1024
           assert container["Config"]["User"] == "10001:10001"
 
+          labels = container["Config"].get("Labels") or {}
+          assert labels.get("org.opencontainers.image.revision") == expected_sha
+
+          mounts = container.get("Mounts") or []
+          bind_mounts = [
+              item for item in mounts
+              if item.get("Type") == "bind"
+          ]
+          assert not bind_mounts, "Unexpected host bind mount detected"
+
+          runtime_env = subprocess.check_output(
+              [
+                  "docker", "exec", cid, "python", "-c",
+                  "import os; print('\\n'.join(os.environ.values()))"
+              ],
+              text=True
+          )
+
+          inspect_text = json.dumps(container, sort_keys=True)
+
+          assert canary not in inspect_text
+          assert canary not in runtime_env
+
+          subprocess.run(
+              ["docker", "export", "--output", rootfs_tar, cid],
+              check=True
+          )
+
+          grep_result = subprocess.run(
+              ["grep", "-a", "-F", "-q", "--", canary, rootfs_tar],
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL
+          )
+
+          if grep_result.returncode == 0:
+              raise SystemExit("BLOCKED: host canary found in container rootfs")
+
+          if grep_result.returncode != 1:
+              raise SystemExit("BLOCKED: rootfs canary scan failed")
+
+          canary_evidence = {
+              "schema": "HCM_HOST_SECRET_CANARY_ABSENCE_V1",
+              "canary_sha256": hashlib.sha256(
+                  canary.encode("utf-8")
+              ).hexdigest(),
+              "canary_value_retained": False,
+              "checked_scopes": [
+                  "docker_inspect_configuration",
+                  "runtime_environment",
+                  "container_rootfs_export",
+                  "host_bind_mounts"
+              ],
+              "canary_absent": True
+          }
+
+          storage_evidence = {
+              "schema": "HCM_CONTAINER_STORAGE_MODEL_V1",
+              "readonly_rootfs": True,
+              "tmpfs": tmpfs,
+              "shm_size_bytes": host["ShmSize"],
+              "host_bind_mounts": 0,
+              "container_writable_layer": "DISABLED_BY_READONLY_ROOTFS",
+              "writable_layer_disk_quota": "NOT_ESTABLISHED",
+              "runner_host_disk_quota": "NOT_ESTABLISHED",
+              "interpretation": (
+                  "Read-only root filesystem with bounded tmpfs mounts. "
+                  "No runner-host disk quota is claimed."
+              )
+          }
+
+          Path("evidence/host-canary-absence.json").write_text(
+              json.dumps(canary_evidence, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          Path("evidence/storage-model.json").write_text(
+              json.dumps(storage_evidence, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
           print("DOCKER_HOST_CONFIG_LIMITS_VERIFIED")
+          print("HOST_CANARY_ABSENCE_VERIFIED")
+          print("STORAGE_MODEL_RECORDED_WITH_UNPROVEN_QUOTAS")
           PY
 
           docker rm -f "$CID" >/dev/null
           trap - EXIT
+          rm -f "$CANARY_FILE" "$ROOTFS_TAR"
 
       - name: Scan the built image for HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -193,11 +367,13 @@ jobs:
           version: v0.76.2
           cache: "false"
 
-      - name: Upload image vulnerability report
+      - name: Upload complete container security evidence
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: trivy-image-report-${{ github.run_id }}
-          path: trivy-image-results.json
+          name: container-security-evidence-${{ github.run_id }}
+          path: |
+            evidence/
+            trivy-image-results.json
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 90
