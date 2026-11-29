@@ -62,14 +62,14 @@ class ReadOnlyAuditScriptTests(unittest.TestCase):
         )
 
     def test_secret_scanning_has_dedicated_capture_function(self):
-        self.assertIn("capture_secret_scanning \\", SOURCE)
+        self.assertIn("capture_secret_scanning() {", SOURCE)
         self.assertIn(
             "map(map(del(.secret, .metadata)))",
             SOURCE,
         )
-        self.assertIn(
-            'capture_secret_scanning \\',
+        self.assertRegex(
             SOURCE,
+            r'capture_secret_scanning\s+\\\s+"repos/\$REPO/secret-scanning/alerts\?per_page=100&hide_secret=true"',
         )
 
     def test_secret_scanning_never_uses_generic_capture(self):
