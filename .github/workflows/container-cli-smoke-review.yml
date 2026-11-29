@@ -205,6 +205,15 @@ jobs:
 
           CANARY_FILE="$RUNNER_TEMP/hcm-host-secret-canary.txt"
           ROOTFS_TAR="$RUNNER_TEMP/hcm-container-rootfs.tar"
+          CID="$(docker create "${DOCKER_ARGS[@]}" \
+            --entrypoint python "$IMAGE_NAME" \
+            -c 'import time; time.sleep(60)')"
+
+          cleanup() {
+            docker rm -f "$CID" >/dev/null 2>&1 || true
+            rm -f "$CANARY_FILE" "$ROOTFS_TAR"
+          }
+          trap cleanup EXIT
 
           python3 - "$CANARY_FILE" <<'PY'
           import os
@@ -219,16 +228,6 @@ jobs:
           )
           os.chmod(path, 0o600)
           PY
-
-          CID="$(docker create "${DOCKER_ARGS[@]}" \
-            --entrypoint python "$IMAGE_NAME" \
-            -c 'import time; time.sleep(60)')"
-
-          cleanup() {
-            docker rm -f "$CID" >/dev/null 2>&1 || true
-            rm -f "$CANARY_FILE" "$ROOTFS_TAR"
-          }
-          trap cleanup EXIT
 
           docker start "$CID" >/dev/null
 
@@ -318,7 +317,12 @@ jobs:
                   "container_rootfs_export",
                   "host_bind_mounts"
               ],
-              "canary_absent": True
+              "canary_absent": True,
+              "scope_limit": (
+                  "This tests only a synthetic host-side file under a "
+                  "no-bind-mount and no-environment-injection invocation. "
+                  "It is not a general secret-exfiltration proof."
+              )
           }
 
           storage_evidence = {
@@ -327,12 +331,13 @@ jobs:
               "tmpfs": tmpfs,
               "shm_size_bytes": host["ShmSize"],
               "host_bind_mounts": 0,
-              "container_writable_layer": "DISABLED_BY_READONLY_ROOTFS",
+              "container_writable_layer": "READ_ONLY_AT_RUNTIME",
               "writable_layer_disk_quota": "NOT_ESTABLISHED",
               "runner_host_disk_quota": "NOT_ESTABLISHED",
               "interpretation": (
-                  "Read-only root filesystem with bounded tmpfs mounts. "
-                  "No runner-host disk quota is claimed."
+                  "The container root filesystem is read-only at runtime. "
+                  "Writable-layer allocation and runner-host disk quotas "
+                  "are not established."
               )
           }
 
@@ -352,8 +357,7 @@ jobs:
           PY
 
           docker rm -f "$CID" >/dev/null
-          trap - EXIT
-          rm -f "$CANARY_FILE" "$ROOTFS_TAR"
+          CID=""
 
       - name: Scan the built image for HIGH and CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
