@@ -82,11 +82,14 @@ class ReadOnlyAuditScriptTests(unittest.TestCase):
         self.assertRegex(
             SOURCE,
             r'gh api --method GET --paginate --slurp "\$endpoint"'
-            r'\s+2>/dev/null\s*\\\s*\|\s*jq',
+            r'\s+2>/dev/null\s*\\\s*\|\s*jq'
+            r'\s+\'map\(map\(del\(\.secret, \.metadata\)\)\)\''
+            r'\s*>"\$pages"',
         )
-        self.assertIn(
-            '> "$OUT/${output}.pages.json"',
+        self.assertNotRegex(
             SOURCE,
+            r'gh api --method GET --paginate --slurp "\$endpoint"'
+            r'[^\\\n]*>\s*"\$OUT/secret_scanning_alerts\.pages\.json"',
         )
         self.assertNotIn(
             '>"$OUT/${output}.pages.json" 2>',
