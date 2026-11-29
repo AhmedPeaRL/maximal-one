@@ -8,6 +8,12 @@ on:
         required: true
         type: string
 
+      run_container_smoke:
+        description: "Run the isolated Review-only container smoke workflow"
+        required: false
+        default: false
+        type: boolean
+
 permissions:
   contents: read
 
@@ -39,6 +45,16 @@ jobs:
           test "$GITHUB_REF" = "$EXPECTED_REF"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$TARGET_SHA" = "$GITHUB_SHA"
+
+  container-smoke:
+    name: Review-only container smoke
+    if: ${{ inputs.run_container_smoke == true }}
+    needs: preflight
+    uses: ./.github/workflows/container-cli-smoke-review.yml
+    with:
+      review_only: true
+    permissions:
+      contents: read
 
   dependency-vulnerability-inventory:
     name: OSV inventory for the exact target commit
