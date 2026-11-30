@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          mkdir -p evidence
+          mkdir -p container-evidence
           test "$GITHUB_SHA" = "$EXPECTED_SHA"
 
           IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE_NAME")"
@@ -81,7 +81,7 @@ jobs:
           [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
           test "$SOURCE_SHA" = "$EXPECTED_SHA"
 
-          docker image inspect "$IMAGE_NAME" > evidence/image-inspect.json
+          docker image inspect "$IMAGE_NAME" > container-evidence/image-inspect.json
 
           docker run --rm \
             --network=none \
@@ -94,9 +94,9 @@ jobs:
             --entrypoint dpkg-query \
             "$IMAGE_NAME" \
             -W -f='${binary:Package}\t${Version}\n' \
-            | LC_ALL=C sort > evidence/dpkg-query.txt
+            | LC_ALL=C sort > container-evidence/dpkg-query.txt
 
-          test -s evidence/dpkg-query.txt
+          test -s container-evidence/dpkg-query.txt
 
           IMAGE_ID="$IMAGE_ID" \
           SOURCE_SHA="$SOURCE_SHA" \
@@ -107,7 +107,7 @@ jobs:
           import os
           from pathlib import Path
 
-          packages = Path("evidence/dpkg-query.txt").read_bytes()
+          packages = Path("container-evidence/dpkg-query.txt").read_bytes()
 
           evidence = {
               "schema": "HCM_CONTAINER_IMAGE_IDENTITY_V1",
@@ -119,14 +119,14 @@ jobs:
               "identity_binding": "org.opencontainers.image.revision"
           }
 
-          Path("evidence/image-identity.json").write_text(
+          Path("container-evidence/image-identity.json").write_text(
               json.dumps(evidence, indent=2) + "\n",
               encoding="utf-8"
           )
           PY
 
-          sha256sum evidence/dpkg-query.txt evidence/image-identity.json \
-            > evidence/SHA256SUMS
+          sha256sum container-evidence/dpkg-query.txt container-evidence/image-identity.json \
+            > container-evidence/SHA256SUMS
       
       - name: Verify CLI entrypoint and runtime isolation
         shell: bash
@@ -255,7 +255,22 @@ jobs:
           container = json.loads(raw)[0]
           host = container["HostConfig"]
 
-          assert 0 < host["CpuQuota"] <= host["CpuPeriod"]
+          cpu_quota = int(host.get("CpuQuota") or 0)
+          cpu_period = int(host.get("CpuPeriod") or 0)
+          nano_cpus = int(host.get("NanoCpus") or 0)
+
+          cpu_limit_verified = (
+              cpu_quota > 0
+              and cpu_period > 0
+              and cpu_quota <= cpu_period
+          ) or nano_cpus == 1_000_000_000
+
+          assert cpu_limit_verified, (
+              "CPU limit not established: "
+              f"CpuQuota={cpu_quota}, "
+              f"CpuPeriod={cpu_period}, "
+              f"NanoCpus={nano_cpus}"
+          )
           assert host["Memory"] == 1024**3
           assert host["MemorySwap"] == 1024**3
           assert host["PidsLimit"] == 64
@@ -348,12 +363,12 @@ jobs:
               )
           }
 
-          Path("evidence/host-canary-absence.json").write_text(
+          Path("container-evidence/host-canary-absence.json").write_text(
               json.dumps(canary_evidence, indent=2) + "\n",
               encoding="utf-8"
           )
 
-          Path("evidence/storage-model.json").write_text(
+          Path("container-evidence/storage-model.json").write_text(
               json.dumps(storage_evidence, indent=2) + "\n",
               encoding="utf-8"
           )
@@ -377,7 +392,7 @@ jobs:
           TRIVY_DIR="$RUNNER_TEMP/trivy"
           TRIVY_ARCHIVE_SHA256="bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
 
-          mkdir -p "$TRIVY_DIR" evidence
+          mkdir -p "$TRIVY_DIR" container-evidence
 
           curl -fsSL --retry 3 --retry-all-errors \
             "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${TRIVY_ARCHIVE}" \
@@ -389,7 +404,7 @@ jobs:
             | sha256sum --check -
 
           printf '%s\n' "$TRIVY_ARCHIVE_SHA256" \
-            > evidence/trivy-archive.sha256
+            > container-evidence/trivy-archive.sha256
 
           tar -xzf "$TRIVY_ARCHIVE_PATH" \
             -C "$TRIVY_DIR" trivy
@@ -397,10 +412,10 @@ jobs:
           chmod 0755 "$TRIVY_DIR/trivy"
 
           "$TRIVY_DIR/trivy" --version \
-            | tee evidence/trivy-version.txt
+            | tee container-evidence/trivy-version.txt
 
           grep -Fq "Version: ${TRIVY_VERSION}" \
-            evidence/trivy-version.txt
+            container-evidence/trivy-version.txt
 
       - name: Scan built image for HIGH and CRITICAL vulnerabilities
         shell: bash
@@ -423,7 +438,7 @@ jobs:
         with:
           name: container-security-evidence-${{ github.run_id }}
           path: |
-            evidence/
+            container-evidence/
             trivy-image-results.json
           if-no-files-found: warn
           retention-days: 90
