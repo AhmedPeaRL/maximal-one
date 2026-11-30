@@ -127,13 +127,15 @@ jobs:
 
           sha256sum container-evidence/dpkg-query.txt container-evidence/image-identity.json \
             > container-evidence/SHA256SUMS
-      
+
       - name: Verify CLI entrypoint and runtime isolation
         shell: bash
         env:
           IMAGE_NAME: maximal-one-cli:${{ github.sha }}
         run: |
           set -euo pipefail
+
+          mkdir -p container-evidence
 
           DOCKER_ARGS=(
             --cpus=1
@@ -158,12 +160,17 @@ jobs:
 
           docker run --rm -i "${DOCKER_ARGS[@]}" \
             --entrypoint python "$IMAGE_NAME" - <<'PY'
+          import errno
           import os
           import socket
           from pathlib import Path
-          import errno
 
-          assert os.getuid() == 10001, "Unexpected runtime UID"
+          assert os.getuid() == 10001, (
+              f"Unexpected runtime UID: {os.getuid()}"
+          )
+          assert os.getgid() == 10001, (
+              f"Unexpected runtime GID: {os.getgid()}"
+          )
 
           status = {
               line.split(":", 1)[0]: line.split(":", 1)[1].strip()
@@ -171,8 +178,12 @@ jobs:
               if ":" in line
           }
 
-          assert int(status["CapEff"], 16) == 0, "Capabilities remain enabled"
-          assert status["NoNewPrivs"] == "1", "NoNewPrivs is not enabled"
+          assert int(status["CapEff"], 16) == 0, (
+              "Capabilities remain enabled"
+          )
+          assert status["NoNewPrivs"] == "1", (
+              "NoNewPrivs is not enabled"
+          )
 
           try:
               Path("/app/.hcm-readonly-probe").write_text("probe")
@@ -201,6 +212,7 @@ jobs:
           finally:
               sock.close()
 
+          print("RUNTIME_UID_GID_VERIFIED")
           print("RUNTIME_ISOLATION_CHECKS_PASSED")
           PY
 
@@ -221,7 +233,7 @@ jobs:
           CID="$(docker create "${DOCKER_ARGS[@]}" \
             --entrypoint python "$IMAGE_NAME" \
             -c 'import time; time.sleep(60)')"
-            
+
           python3 - "$CANARY_FILE" <<'PY'
           import os
           import secrets
@@ -254,6 +266,7 @@ jobs:
           )
           container = json.loads(raw)[0]
           host = container["HostConfig"]
+          config = container.get("Config") or {}
 
           cpu_quota = int(host.get("CpuQuota") or 0)
           cpu_period = int(host.get("CpuPeriod") or 0)
@@ -271,6 +284,7 @@ jobs:
               f"CpuPeriod={cpu_period}, "
               f"NanoCpus={nano_cpus}"
           )
+
           assert host["Memory"] == 1024**3
           assert host["MemorySwap"] == 1024**3
           assert host["PidsLimit"] == 64
@@ -285,9 +299,30 @@ jobs:
           tmpfs = host.get("Tmpfs") or {}
           assert "size=67108864" in tmpfs.get("/tmp", "")
           assert host["ShmSize"] == 16 * 1024 * 1024
-          assert container["Config"]["User"] == "10001:10001"
 
-          labels = container["Config"].get("Labels") or {}
+          runtime_identity = json.loads(
+              subprocess.check_output(
+                  [
+                      "docker", "exec", cid, "python", "-c",
+                      (
+                          "import os,json; "
+                          "print(json.dumps({"
+                          "'uid':os.getuid(),'gid':os.getgid()"
+                          "}))"
+                      )
+                  ],
+                  text=True
+              )
+          )
+
+          assert runtime_identity["uid"] == 10001, (
+              f"Unexpected effective UID: {runtime_identity}"
+          )
+          assert runtime_identity["gid"] == 10001, (
+              f"Unexpected effective GID: {runtime_identity}"
+          )
+
+          labels = config.get("Labels") or {}
           assert labels.get("org.opencontainers.image.revision") == expected_sha
 
           mounts = container.get("Mounts") or []
@@ -295,7 +330,9 @@ jobs:
               item for item in mounts
               if item.get("Type") == "bind"
           ]
-          assert not bind_mounts, "Unexpected host bind mount detected"
+          assert not bind_mounts, (
+              f"Unexpected host bind mount detected: {bind_mounts}"
+          )
 
           runtime_env = subprocess.check_output(
               [
@@ -322,10 +359,14 @@ jobs:
           )
 
           if grep_result.returncode == 0:
-              raise SystemExit("BLOCKED: host canary found in container rootfs")
+              raise SystemExit(
+                  "BLOCKED: host canary found in container rootfs"
+              )
 
           if grep_result.returncode != 1:
-              raise SystemExit("BLOCKED: rootfs canary scan failed")
+              raise SystemExit(
+                  "BLOCKED: rootfs canary scan failed"
+              )
 
           canary_evidence = {
               "schema": "HCM_HOST_SECRET_CANARY_ABSENCE_V1",
@@ -353,10 +394,15 @@ jobs:
               "tmpfs": tmpfs,
               "shm_size_bytes": host["ShmSize"],
               "host_bind_mounts": 0,
+              "effective_runtime_identity": runtime_identity,
+              "docker_config_user_observed": config.get("User", ""),
               "container_writable_layer": "READ_ONLY_AT_RUNTIME",
               "writable_layer_disk_quota": "NOT_ESTABLISHED",
               "runner_host_disk_quota": "NOT_ESTABLISHED",
               "interpretation": (
+                  "Effective UID and GID are verified inside the running "
+                  "container. Docker Config.User is retained as diagnostic "
+                  "metadata, not used as the runtime identity authority. "
                   "The container root filesystem is read-only at runtime. "
                   "Writable-layer allocation and runner-host disk quotas "
                   "are not established."
@@ -374,13 +420,14 @@ jobs:
           )
 
           print("DOCKER_HOST_CONFIG_LIMITS_VERIFIED")
+          print("RUNTIME_UID_GID_VERIFIED")
           print("HOST_CANARY_ABSENCE_VERIFIED")
           print("STORAGE_MODEL_RECORDED_WITH_UNPROVEN_QUOTAS")
           PY
 
           docker rm -f "$CID" >/dev/null
           CID=""
-
+          
       - name: Install pinned Trivy CLI
         shell: bash
         run: |
