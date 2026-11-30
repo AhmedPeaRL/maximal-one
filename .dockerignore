@@ -33,3 +33,6 @@ __pycache__
 .kube/
 .azure/
 .gcloud/
+
+# Historical audit evidence is not part of the runtime image.
+evidence/
