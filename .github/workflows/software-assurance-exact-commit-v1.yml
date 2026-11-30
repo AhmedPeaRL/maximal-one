@@ -237,33 +237,39 @@ jobs:
           set +e
           set -o pipefail
 
-          FIRST_WORKFLOW="$(
-            find "$TARGET_DIR/.github/workflows" -type f \
-              \( -name '*.yml' -o -name '*.yaml' \) \
-              -print -quit
-          )"
-          FIND_CODE=$?
-
-          if [[ "$FIND_CODE" -ne 0 || -z "$FIRST_WORKFLOW" ]]; then
-            echo "BLOCKED: unable to enumerate target workflow files" \
+          if ! cd "$TARGET_DIR"; then
+            echo "BLOCKED: unable to enter exact target worktree" \
               > "$GITHUB_WORKSPACE/reports/actionlint.txt"
             CODE=2
           else
-            find "$TARGET_DIR/.github/workflows" -type f \
-              \( -name '*.yml' -o -name '*.yaml' \) -print0 \
-              | xargs -0 -r "$GITHUB_WORKSPACE/tools/actionlint" \
-                  -no-color \
-                  -config-file "$TARGET_DIR/.github/actionlint.yaml" \
-                  > "$GITHUB_WORKSPACE/reports/actionlint.txt" 2>&1
+            FIRST_WORKFLOW="$(
+              find .github/workflows -type f \
+                \( -name '*.yml' -o -name '*.yaml' \) \
+                -print -quit
+            )"
+            FIND_CODE=$?
 
-            CODE=$?
+            if [[ "$FIND_CODE" -ne 0 || -z "$FIRST_WORKFLOW" ]]; then
+              echo "BLOCKED: unable to enumerate target workflow files" \
+                > "$GITHUB_WORKSPACE/reports/actionlint.txt"
+              CODE=2
+            else
+              find .github/workflows -type f \
+                \( -name '*.yml' -o -name '*.yaml' \) -print0 \
+                | xargs -0 -r "$GITHUB_WORKSPACE/tools/actionlint" \
+                    -no-color \
+                    -config-file .github/actionlint.yaml \
+                    > "$GITHUB_WORKSPACE/reports/actionlint.txt" 2>&1
+
+              CODE=$?
+            fi
           fi
 
           printf '%s\n' "$CODE" \
             > "$GITHUB_WORKSPACE/reports/actionlint.exit_code"
 
           echo "actionlint exit code: $CODE"
-      
+
       - name: Run zizmor on exact target workflows
         shell: bash
         env:
