@@ -110,7 +110,7 @@ class ContainerSmokeContractTests(unittest.TestCase):
     def test_complete_evidence_is_uploaded(self):
         self.assertIn("evidence/", WORKFLOW)
         self.assertIn("retention-days: 90", WORKFLOW)
-
+    
     def test_container_is_called_only_by_explicit_review_input(self):
         self.assertIn(
             "if: ${{ inputs.run_container_smoke == true }}",
@@ -118,21 +118,26 @@ class ContainerSmokeContractTests(unittest.TestCase):
         )
         self.assertIn("needs: preflight", CALLER)
         self.assertIn(
+            "uses: $/.github/workflows/container-cli-smoke-review.yml",
+            CALLER,
+        )
+        self.assertNotIn(
             "uses: ./.github/workflows/container-cli-smoke-review.yml",
             CALLER,
         )
         self.assertIn("review_only: true", CALLER)
 
-    def test_dependency_inventory_uses_valid_local_reusable_path(self):
+    def test_dependency_inventory_uses_self_repository_path(self):
         self.assertRegex(
             CALLER,
-            r"(?m)^[ \t]*uses:[ \t]*\./\.github/workflows/"
+            r"(?m)^[ \t]*uses:[ \t]*\$/\.github/workflows/"
             r"dependency-vulnerability-inventory\.yml[ \t]*$",
         )
 
         self.assertNotRegex(
             CALLER,
-            r"(?m)^[ \t]*uses:[ \t]*\$/\.github/workflows/",
+            r"(?m)^[ \t]*uses:[ \t]*\./\.github/workflows/"
+            r"dependency-vulnerability-inventory\.yml[ \t]*$",
         )
     
     def test_actionlint_inventory_fails_closed_on_find_error_or_empty_target(self):
@@ -144,6 +149,9 @@ class ContainerSmokeContractTests(unittest.TestCase):
         self.assertIsNotNone(match)
 
         step = match.group("step")
+        self.assertIn('cd "$TARGET_DIR"', step)
+        self.assertIn("find .github/workflows", step)
+        self.assertIn("-config-file .github/actionlint.yaml", step)
         self.assertIn("set -o pipefail", step)
         self.assertIn("FIND_CODE=$?", step)
         self.assertIn(
