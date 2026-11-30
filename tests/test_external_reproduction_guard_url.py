@@ -91,7 +91,52 @@ class ExternalReproductionURLTests(unittest.TestCase):
                     retries=1,
                     delay=0,
                 )
+    
+    def test_compute_fingerprint_preserves_legacy_semantics(self):
+        report = {
+            "spectral_profile": {
+                "estimated_alpha": 0.1234561,
+                "bootstrap_std": 0.0123451,
+                "ci_low": 0.1,
+                "ci_high": 0.2,
+                "noise_alpha": 0.5,
+            },
+            "unrelated_field": "first",
+        }
 
+        expected = (
+            "b4544b40538b053adb38657a25c2f829"
+            "f581de4d111b4303a7f969f7350b594b"
+        )
+
+        self.assertEqual(
+            guard.compute_fingerprint(report),
+            expected,
+        )
+
+        changed_unrelated = {
+            **report,
+            "unrelated_field": "second",
+        }
+
+        self.assertEqual(
+            guard.compute_fingerprint(changed_unrelated),
+            expected,
+        )
+
+        changed_metric = {
+            "spectral_profile": {
+                **report["spectral_profile"],
+                "estimated_alpha": 0.1234571,
+            },
+            "unrelated_field": "second",
+        }
+
+        self.assertNotEqual(
+            guard.compute_fingerprint(changed_metric),
+            expected,
+        )
+        
 
 if __name__ == "__main__":
     unittest.main()
