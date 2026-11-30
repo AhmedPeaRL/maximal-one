@@ -50,7 +50,7 @@ jobs:
     name: Review-only container smoke
     if: ${{ inputs.run_container_smoke == true }}
     needs: preflight
-    uses: ./.github/workflows/container-cli-smoke-review.yml
+    uses: $/.github/workflows/container-cli-smoke-review.yml
     with:
       review_only: true
     permissions:
@@ -59,7 +59,7 @@ jobs:
   dependency-vulnerability-inventory:
     name: OSV inventory for the exact target commit
     needs: preflight
-    uses: ./.github/workflows/dependency-vulnerability-inventory.yml
+    uses: $/.github/workflows/dependency-vulnerability-inventory.yml
     with:
       scan_commit: ${{ inputs.scan_commit }}
     permissions:
