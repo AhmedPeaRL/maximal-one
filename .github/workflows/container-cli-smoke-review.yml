@@ -142,7 +142,8 @@ jobs:
             --pids-limit=64
             --network=none
             --read-only
-            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m
+            --tmpfs
+            "/tmp:rw,noexec,nosuid,nodev,size=64m"
             --shm-size=16m
             --cap-drop=ALL
             --security-opt=no-new-privileges
