@@ -1,1 +1,5 @@
-paths: {}
+paths:
+  .github/workflows/software-assurance-exact-commit-v1.yml:
+    ignore:
+      - 'reusable workflow call "\$/.+" at "uses" is not following the format'
+      - 'specifying action "\$/.+" in invalid format because ref is missing'
