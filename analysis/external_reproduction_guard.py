@@ -1,92 +1,120 @@
-import os
-import json
-import time
 import hashlib
+import json
+import os
+import re
+import time
+from urllib.parse import urlsplit
+
 import requests
 
-EXTERNAL_SOURCE_URL = os.getenv("EXTERNAL_SOURCE_URL", "").strip()
+
+EXPECTED_SOURCE_HOST = "raw.githubusercontent.com"
+EXPECTED_SOURCE_PATH = (
+    "/ahmedpearl/maximal-one/main/artifacts/fingerprint.txt"
+)
+
 
 def load_report(path="artifacts/canonical_report.json"):
-    with open(path, "r") as f:
-        return json.load(f)
+    with open(path, "r", encoding="utf-8") as handle:
+        return json.load(handle)
+
 
 def compute_fingerprint(report):
-    sp = report["spectral_profile"]
-
-    payload = {
-        "alpha": round(float(sp["estimated_alpha"]), 6),
-        "sigma": round(float(sp["bootstrap_std"]), 6),
-        "ci_low": round(float(sp["ci_low"]), 6),
-        "ci_high": round(float(sp["ci_high"]), 6),
-        "noise_alpha": round(float(sp["noise_alpha"]), 6)
-    }
-
     blob = json.dumps(
         report,
         sort_keys=True,
-        separators=(",", ":")
-    ).encode()
+        separators=(",", ":"),
+    ).encode("utf-8")
 
     return hashlib.sha256(blob).hexdigest()
 
+
+def validate_source_url(url):
+    parsed = urlsplit(url)
+
+    if (
+        parsed.scheme != "https"
+        or parsed.netloc != EXPECTED_SOURCE_HOST
+        or parsed.path != EXPECTED_SOURCE_PATH
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(
+            "BLOCKED: external fingerprint source identity mismatch"
+        )
+
+    return url
+
+
 def fetch_external_fingerprint(url, retries=10, delay=15):
-    if not url:
-        print("⚠️ External URL not set")
-        return None
+    url = validate_source_url(url)
 
-    last = None
+    last_error = None
 
-    for i in range(retries):
+    for attempt in range(retries):
         try:
-            print(f"Attempt {i+1}/{retries}")
+            print(f"Attempt {attempt + 1}/{retries}")
 
-            r = requests.get(
+            response = requests.get(
                 url,
-                timeout=20,
-                headers={
-                    "Cache-Control": "no-cache"
-                }
+                timeout=(5, 10),
+                headers={"Cache-Control": "no-cache"},
+                allow_redirects=False,
             )
 
-            r.raise_for_status()
+            if response.status_code != 200:
+                raise RuntimeError(
+                    f"Unexpected HTTP status: {response.status_code}"
+                )
 
-            value = r.text.strip()
+            response.raise_for_status()
 
-            if value:
-                print("Fetched external fingerprint:", value)
-                return value
+            value = response.text.strip()
 
-            last = value
+            if not re.fullmatch(r"[0-9a-fA-F]{64}", value):
+                raise RuntimeError(
+                    "External fingerprint is not a 64-character SHA-256 value"
+                )
 
-        except Exception as e:
-            print("Fetch failed:", str(e))
-            last = str(e)
+            return value
 
-        time.sleep(delay)
+        except (requests.RequestException, RuntimeError) as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            print("External fingerprint fetch failed:", last_error)
+
+            if attempt + 1 < retries:
+                time.sleep(delay)
 
     raise RuntimeError(
-        f"Unable to fetch stable external fingerprint: {last}"
+        f"Unable to fetch stable external fingerprint: {last_error}"
     )
+
 
 def validate(local_fp, external_fp):
-    print("Local FP:", local_fp)
-    print("External FP:", external_fp)
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", local_fp):
+        raise SystemExit("Invalid local SHA-256 fingerprint")
 
-    if external_fp is None:
-        raise SystemExit("❌ Missing external fingerprint")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", external_fp):
+        raise SystemExit("Invalid external SHA-256 fingerprint")
 
     if local_fp != external_fp:
-        raise SystemExit("❌ External reproduction mismatch")
+        raise SystemExit("External reproduction fingerprint mismatch")
 
-    print("✅ External reproduction MATCH")
+    print("External fingerprint comparison: MATCH")
 
-if __name__ == "__main__":
+
+def main():
+    url = os.getenv("EXTERNAL_SOURCE_URL", "").strip()
+
+    if not url:
+        raise SystemExit("EXTERNAL_SOURCE_URL is missing")
+
     report = load_report()
-
     local_fp = compute_fingerprint(report)
-
-    external_fp = fetch_external_fingerprint(
-        EXTERNAL_SOURCE_URL
-    )
+    external_fp = fetch_external_fingerprint(url)
 
     validate(local_fp, external_fp)
+
+
+if __name__ == "__main__":
+    main()
