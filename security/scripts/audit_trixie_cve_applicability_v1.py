@@ -23,13 +23,29 @@ SCHEMA = "HCM_TRIXIE_CVE_APPLICABILITY_AUDIT_V1"
 PACKAGE_NAMES = [
     "libncursesw6",
     "ncurses-bin",
+    "libtinfo6",
+
     "libssl3t64",
     "openssl",
+    "openssl-provider-legacy",
+
     "libsqlite3-0",
+
     "libsystemd0",
+    "libudev1",
+
     "libacl1",
+
     "bsdutils",
     "util-linux",
+    "libblkid1",
+    "liblastlog2-2",
+    "libmount1",
+    "libsmartcols1",
+    "libuuid1",
+    "login",
+    "mount",
+
     "perl-base",
 ]
 
