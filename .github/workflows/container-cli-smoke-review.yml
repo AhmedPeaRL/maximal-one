@@ -297,7 +297,44 @@ jobs:
           )
 
           tmpfs = host.get("Tmpfs") or {}
-          assert "size=67108864" in tmpfs.get("/tmp", "")
+          tmpfs_entry = tmpfs.get("/tmp", "")
+
+          assert isinstance(tmpfs_entry, str), (
+              f"Unexpected /tmp tmpfs configuration: {tmpfs_entry!r}"
+          )
+
+          tmpfs_options = {}
+          for item in tmpfs_entry.split(","):
+              if "=" in item:
+                  key, value = item.split("=", 1)
+                  tmpfs_options[key.strip().lower()] = value.strip()
+
+          size_value = tmpfs_options.get("size", "").lower()
+
+          import re
+
+          size_match = re.fullmatch(r"([0-9]+)([kmg]?)", size_value)
+          assert size_match is not None, (
+              f"Unable to parse /tmp tmpfs size: {tmpfs_entry!r}"
+          )
+
+          size_multiplier = {
+              "": 1,
+              "k": 1024,
+              "m": 1024**2,
+              "g": 1024**3,
+          }
+
+          tmpfs_size_bytes = (
+              int(size_match.group(1))
+              * size_multiplier[size_match.group(2)]
+          )
+
+          assert tmpfs_size_bytes == 64 * 1024 * 1024, (
+              f"Unexpected /tmp tmpfs size: "
+              f"{tmpfs_entry!r} = {tmpfs_size_bytes} bytes"
+          )
+
           assert host["ShmSize"] == 16 * 1024 * 1024
 
           runtime_identity = json.loads(
