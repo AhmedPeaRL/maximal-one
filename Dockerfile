@@ -16,6 +16,10 @@ RUN set -eux; \
       "$DEB_FILE" \
       | sha256sum -c -; \
     dpkg -i "$DEB_FILE"; \
+    apt-get install -y --no-install-recommends \
+      'libzstd1=1.5.7+dfsg-1+deb13u1'; \
+    dpkg-query -W -f='${Version}\n' libzstd1 \
+      | grep -Fx '1.5.7+dfsg-1+deb13u1'; \
     dpkg-query -W zlib1g \
       | grep -F '1:1.3.dfsg+really1.3.1-1+deb13u1'; \
     rm -f "$DEB_FILE"; \
