@@ -208,7 +208,7 @@ jobs:
             --user 10001:10001 \
             --entrypoint python \
             "$IMAGE_NAME" \
-            /app/security/scripts/audit_trixie_cve_linkage_v1.py \
+            /app/security/scripts/audit_trixie_cve_linkage_v2.py \
             > container-evidence/cve-linkage-audit.json
 
           python3 - <<'PY'
@@ -225,7 +225,7 @@ jobs:
           identity = json.loads(identity_path.read_text(encoding="utf-8"))
           inspect = json.loads(inspect_path.read_text(encoding="utf-8"))
 
-          assert audit.get("schema") == "HCM_TRIXIE_CVE_LINKAGE_AUDIT_V1"
+          assert audit.get("schema") == "HCM_TRIXIE_CVE_LINKAGE_AUDIT_V2"
           assert audit.get("authority") == "NONE"
           assert identity.get("source_commit") == os.environ["EXPECTED_SHA"]
           assert len(inspect) == 1
@@ -259,6 +259,53 @@ jobs:
           print("CVE_LINKAGE_EVIDENCE_JSON_VALID")
           print("IMAGE_IDENTITY_AND_CONFIG_BOUND")
           print("UNRESOLVED_LINKS_REMAIN_UNKNOWN")
+          PY
+
+      - name: Validate scoped ELF linkage evidence completeness
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          report_path = Path("container-evidence/cve-linkage-audit.json")
+          sidecar_path = Path("container-evidence/cve-linkage-audit.sha256")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+
+          assert report.get("schema") == "HCM_TRIXIE_CVE_LINKAGE_AUDIT_V2"
+          assert report.get("authority") == "NONE"
+          assert report.get("collector", {}).get("elf_parser") == "PYTHON_STDLIB_ELF_DYNAMIC_V1"
+
+          digest = hashlib.sha256(report_path.read_bytes()).hexdigest()
+          sidecar_fields = sidecar_path.read_text(encoding="utf-8").split()
+          assert sidecar_fields and sidecar_fields[0] == digest, "linkage sidecar digest mismatch"
+
+          identity = report.get("image_identity", {})
+          assert identity.get("source_commit") == os.environ["EXPECTED_SHA"]
+
+          packages = report.get("package_inventory", {})
+          assert packages.get("status") == "OBSERVED_COMPLETE", packages.get("status")
+          assert packages.get("observed_package_count") == packages.get("requested_package_count")
+
+          package_files = report.get("package_file_inventory", {})
+          assert package_files.get("status") == "COMPLETE_FOR_QUERIED_PACKAGES", package_files.get("status")
+
+          elf = report.get("elf_dynamic_linkage", {})
+          assert elf.get("status") == "OBSERVED", elf.get("status")
+          assert elf.get("elf_files_examined", 0) > 0
+          assert elf.get("unknown_elf_count") == 0
+          assert elf.get("limit_reached") is False
+
+          print("SCOPED_PACKAGE_FILE_INVENTORY_COMPLETE")
+          print("SCOPED_ELF_METADATA_PARSE_COMPLETE")
+          print("UNRESOLVED_LIBRARY_CANDIDATES_REMAIN_EXPLICIT")
+          print("NO_CVE_OR_SCIENTIFIC_PROMOTION_AUTHORITY")
           PY
 
       - name: Verify CLI entrypoint and runtime isolation
@@ -649,6 +696,38 @@ jobs:
             --exit-code 1 \
             "$IMAGE_NAME"
 
+      - name: Create complete container evidence checksum manifest
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p container-evidence
+          manifest="container-evidence/SHA256SUMS"
+          : > "$manifest"
+
+          files=(
+            container-evidence/cve-applicability-audit.json
+            container-evidence/cve-applicability-audit.sha256
+            container-evidence/cve-linkage-audit.json
+            container-evidence/cve-linkage-audit.sha256
+            container-evidence/dpkg-query.txt
+            container-evidence/image-identity.json
+            container-evidence/image-inspect.json
+            container-evidence/host-canary-absence.json
+            container-evidence/storage-model.json
+            container-evidence/trivy-archive.sha256
+            container-evidence/trivy-version.txt
+            trivy-image-results.json
+          )
+
+          for file in "${files[@]}"; do
+            if [[ -f "$file" ]]; then
+              sha256sum "$file" >> "$manifest"
+            else
+              printf 'MISSING  %s\n' "$file" >> "$manifest"
+            fi
+          done
+          
       - name: Upload complete container security evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
