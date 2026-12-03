@@ -53,6 +53,49 @@ def parse_proc_maps(text: str) -> list[str]:
     return sorted(found)
 
 
+def parse_mountinfo(
+    text: str,
+    mount_point: str = "/tmp",
+) -> list[dict]:
+    """Return mount records for one exact mount point."""
+
+    def unescape(value: str) -> str:
+        return re.sub(
+            r"\\([0-7]{3})",
+            lambda match: chr(int(match.group(1), 8)),
+            value,
+        )
+
+    records = []
+
+    for line in text.splitlines():
+        if " - " not in line:
+            continue
+
+        before, after = line.split(" - ", 1)
+        before_fields = before.split()
+        after_fields = after.split()
+
+        if len(before_fields) < 6 or len(after_fields) < 3:
+            continue
+
+        observed_mount = unescape(before_fields[4])
+
+        if observed_mount != mount_point:
+            continue
+
+        records.append({
+            "mount_point": observed_mount,
+            "mount_options": before_fields[5].split(","),
+            "filesystem_type": after_fields[0],
+            "source": unescape(after_fields[1]),
+            "super_options": after_fields[2].split(","),
+            "raw_line": line,
+        })
+
+    return records
+
+
 def select_target_paths(paths: Iterable[str]) -> list[str]:
     return sorted({
         path for path in paths
