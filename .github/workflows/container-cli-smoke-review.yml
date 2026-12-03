@@ -739,9 +739,16 @@ jobs:
           expected_sha = __import__("os").environ["EXPECTED_SHA"]
 
           assert run_exit == 0, f"Container exit code: {run_exit}"
-          assert state.get("ExitCode") == 0, state
           assert state.get("Status") == "exited", state
-          assert state.get("Pid", 0) > 0, state
+          assert state.get("ExitCode") == 0, state
+
+          assert state.get("StartedAt") not in (
+              None, "", "0001-01-01T00:00:00Z"
+          ), state
+
+          assert state.get("FinishedAt") not in (
+              None, "", "0001-01-01T00:00:00Z"
+          ), state
 
           assert re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)
           assert image_sha == expected_sha
@@ -868,6 +875,10 @@ jobs:
               image-id.txt \
               image-source-sha.txt \
               run-exit-code.txt \
+              host-config.json \
+              mounts.json \
+              state.json \
+              user.txt \
               binding-summary.json \
               validation.json \
               > SHA256SUMS
@@ -953,6 +964,10 @@ jobs:
             runtime-linkage-evidence/run-exit-code.txt
             runtime-linkage-evidence/binding-summary.json
             runtime-linkage-evidence/validation.json
+            runtime-linkage-evidence/host-config.json
+            runtime-linkage-evidence/mounts.json
+            runtime-linkage-evidence/state.json
+            runtime-linkage-evidence/user.txt
             runtime-linkage-evidence/SHA256SUMS
           )
 
