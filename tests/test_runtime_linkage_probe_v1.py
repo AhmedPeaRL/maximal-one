@@ -1,3 +1,5 @@
+import random
+import string
 import unittest
 
 from security.scripts.runtime_linkage_probe_v1 import (
@@ -43,7 +45,7 @@ class RuntimeLinkageProbeTests(unittest.TestCase):
     def test_parse_mountinfo_observes_tmpfs_and_options(self):
         sample = (
             "36 25 0:32 / /tmp "
-            "rw,nosuid,nodev,noexec,relatime "
+            "rw,nosuid,nodev,noexec,relatime shared:1 "
             "- tmpfs tmpfs rw,size=65536k,inode64\n"
         )
 
@@ -52,6 +54,8 @@ class RuntimeLinkageProbeTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["mount_point"], "/tmp")
         self.assertEqual(records[0]["filesystem_type"], "tmpfs")
+        self.assertEqual(records[0]["source"], "tmpfs")
+        self.assertIn("rw", records[0]["super_options"])
 
         for option in ("rw", "noexec", "nosuid", "nodev"):
             self.assertIn(option, records[0]["mount_options"])
@@ -62,25 +66,35 @@ class RuntimeLinkageProbeTests(unittest.TestCase):
             "rw,nosuid,nodev,noexec "
             "- tmpfs tmpfs rw,size=65536k\n"
         )
-
         self.assertEqual(parse_mountinfo(sample), [])
 
     def test_parse_mountinfo_ignores_malformed_records(self):
-        sample = (
-            "not a valid mount record\n"
-            "36 25 / /tmp rw - tmpfs tmpfs rw\n"
-        )
+        malformed = [
+            "",
+            "not a valid mount record",
+            "36 25 / /tmp rw - tmpfs tmpfs rw",
+            "36 25 0:32 / /tmp rw -",
+            "36 25 0:32 / /tmp rw - tmpfs",
+        ]
 
-        self.assertEqual(parse_mountinfo(sample), [])
+        for sample in malformed:
+            with self.subTest(sample=sample):
+                self.assertEqual(parse_mountinfo(sample), [])
 
     def test_parse_mountinfo_decodes_escaped_mount_points(self):
         sample = (
-            "36 25 0:32 / /tmp\\040other "
+            "36 25 0:32 / /tmp\\040space "
             "rw,nosuid,nodev,noexec "
             "- tmpfs tmpfs rw,size=65536k\n"
         )
 
-        self.assertEqual(parse_mountinfo(sample), [])
+        records = parse_mountinfo(
+            sample,
+            mount_point="/tmp space",
+        )
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["mount_point"], "/tmp space")
 
     def test_parse_mountinfo_preserves_non_tmpfs_type_for_rejection(self):
         sample = (
@@ -92,6 +106,81 @@ class RuntimeLinkageProbeTests(unittest.TestCase):
 
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["filesystem_type"], "ext4")
+
+    def test_parse_mountinfo_preserves_duplicate_mount_records(self):
+        sample = (
+            "36 25 0:32 / /tmp rw "
+            "- tmpfs tmpfs rw\n"
+            "37 25 0:33 / /tmp rw "
+            "- tmpfs tmpfs rw\n"
+        )
+
+        records = parse_mountinfo(sample)
+
+        self.assertEqual(len(records), 2)
+        self.assertTrue(
+            all(record["mount_point"] == "/tmp" for record in records)
+        )
+
+    def test_parse_mountinfo_property_generated_valid_records(self):
+        for index in range(1, 129):
+            sample = (
+                f"{index} 1 0:{index} / /tmp "
+                "rw,nosuid,nodev,noexec,relatime "
+                f"shared:{index} "
+                "- tmpfs tmpfs rw,size=65536k,inode64\n"
+            )
+
+            with self.subTest(index=index):
+                records = parse_mountinfo(sample)
+
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0]["mount_point"], "/tmp")
+                self.assertEqual(records[0]["filesystem_type"], "tmpfs")
+                self.assertEqual(records[0]["source"], "tmpfs")
+
+    def test_parse_mountinfo_bounded_deterministic_fuzz(self):
+        rng = random.Random(20261203)
+        alphabet = (
+            string.ascii_letters
+            + string.digits
+            + "/\\ -,:_\t\n"
+        )
+
+        total_chars = 0
+        max_cases = 256
+        max_chars_per_case = 256
+        max_total_chars = 65536
+
+        for case in range(max_cases):
+            size = rng.randrange(max_chars_per_case + 1)
+            sample = "".join(
+                rng.choice(alphabet)
+                for _ in range(size)
+            )
+
+            total_chars += len(sample)
+
+            self.assertLessEqual(len(sample), max_chars_per_case)
+            self.assertLessEqual(total_chars, max_total_chars)
+
+            records = parse_mountinfo(sample)
+
+            self.assertIsInstance(records, list)
+
+            for record in records:
+                self.assertEqual(record["mount_point"], "/tmp")
+                self.assertIsInstance(record["mount_options"], list)
+                self.assertIsInstance(record["super_options"], list)
+
+    def test_parse_mountinfo_rejects_unrelated_escaped_path(self):
+        sample = (
+            "36 25 0:32 / /tmp\\040other "
+            "rw,nosuid,nodev,noexec "
+            "- tmpfs tmpfs rw,size=65536k\n"
+        )
+
+        self.assertEqual(parse_mountinfo(sample), [])
 
 
 if __name__ == "__main__":
