@@ -118,11 +118,11 @@ class ContainerSmokeContractTests(unittest.TestCase):
         )
         self.assertIn("needs: preflight", CALLER)
         self.assertIn(
-            "uses: $/.github/workflows/container-cli-smoke-review.yml",
+            "uses: ./.github/workflows/container-cli-smoke-review.yml",
             CALLER,
         )
         self.assertNotIn(
-            "uses: ./.github/workflows/container-cli-smoke-review.yml",
+            "uses: $/.github/workflows/container-cli-smoke-review.yml",
             CALLER,
         )
         self.assertIn("review_only: true", CALLER)
@@ -130,13 +130,13 @@ class ContainerSmokeContractTests(unittest.TestCase):
     def test_dependency_inventory_uses_self_repository_path(self):
         self.assertRegex(
             CALLER,
-            r"(?m)^[ \t]*uses:[ \t]*\$/\.github/workflows/"
+            r"(?m)^[ \t]*uses:[ \t]*\./\.github/workflows/"
             r"dependency-vulnerability-inventory\.yml[ \t]*$",
         )
 
         self.assertNotRegex(
             CALLER,
-            r"(?m)^[ \t]*uses:[ \t]*\./\.github/workflows/"
+            r"(?m)^[ \t]*uses:[ \t]*\$/\.github/workflows/"
             r"dependency-vulnerability-inventory\.yml[ \t]*$",
         )
     
