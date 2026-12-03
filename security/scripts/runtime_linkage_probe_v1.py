@@ -129,6 +129,37 @@ def main() -> int:
     maps_text = Path("/proc/self/maps").read_text(
         encoding="utf-8", errors="replace"
     )
+    mountinfo_text = Path("/proc/self/mountinfo").read_text(
+        encoding="utf-8",
+        errors="replace",
+    )
+
+    tmp_mount_records = []
+
+    for line in mountinfo_text.splitlines():
+        if " - " not in line:
+            continue
+
+        before, after = line.split(" - ", 1)
+        before_fields = before.split()
+        after_fields = after.split()
+
+        if len(before_fields) < 6 or len(after_fields) < 3:
+            continue
+
+        mount_point = before_fields[4]
+
+        if mount_point != "/tmp":
+            continue
+
+        tmp_mount_records.append({
+            "mount_point": mount_point,
+            "mount_options": before_fields[5].split(","),
+            "filesystem_type": after_fields[0],
+            "source": after_fields[1],
+            "super_options": after_fields[2].split(","),
+            "raw_line": line,
+        })
     mapped_paths = parse_proc_maps(maps_text)
     target_paths = select_target_paths(mapped_paths)
 
@@ -183,6 +214,11 @@ def main() -> int:
             "generate_report_invoked": False,
             "strict_claim_loaded": False,
             "scientific_metric_computed": False,
+        },
+        "mount_observation": {
+            "source": "/proc/self/mountinfo",
+            "tmp_mount_records": tmp_mount_records,
+            "tmp_mount_record_count": len(tmp_mount_records),
         },
         "runtime_linkage": {
             "proc_maps_sha256": sha256_bytes(maps_text.encode("utf-8")),
