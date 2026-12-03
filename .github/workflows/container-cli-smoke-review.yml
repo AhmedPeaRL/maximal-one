@@ -644,6 +644,234 @@ jobs:
 
           docker rm -f "$CID" >/dev/null
           CID=""
+
+      - name: Run bounded non-confirmatory runtime linkage probe
+        shell: bash
+        env:
+          IMAGE_NAME: maximal-one-cli:${{ github.sha }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          EVIDENCE_DIR="runtime-linkage-evidence"
+          mkdir -p "$EVIDENCE_DIR"
+
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE_NAME")"
+          IMAGE_SOURCE_SHA="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE_NAME")"
+
+          [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$IMAGE_SOURCE_SHA" = "$EXPECTED_SHA"
+
+          printf '%s\n' "$IMAGE_ID" > "$EVIDENCE_DIR/image-id.txt"
+          printf '%s\n' "$IMAGE_SOURCE_SHA" > "$EVIDENCE_DIR/image-source-sha.txt"
+
+          CONTAINER_NAME="hcm-runtime-linkage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          cleanup() {
+            docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          set +e
+          timeout --signal=TERM --kill-after=5s 45s \
+            docker run \
+              --name "$CONTAINER_NAME" \
+              --cpus=1 \
+              --memory=768m \
+              --memory-swap=768m \
+              --pids-limit=128 \
+              --network=none \
+              --read-only \
+              --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+              --shm-size=16m \
+              --cap-drop=ALL \
+              --security-opt=no-new-privileges \
+              --user 10001:10001 \
+              --ulimit nofile=256:256 \
+              --env LD_DEBUG=libs,bindings \
+              --env EXPECTED_SOURCE_SHA="$EXPECTED_SHA" \
+              --env PYTHONHASHSEED=42 \
+              --env OPENBLAS_NUM_THREADS=1 \
+              --env OMP_NUM_THREADS=1 \
+              --env MKL_NUM_THREADS=1 \
+              --entrypoint python \
+              "$IMAGE_NAME" \
+              -m security.scripts.runtime_linkage_probe_v1 \
+              > "$EVIDENCE_DIR/probe.json" \
+              2> "$EVIDENCE_DIR/ld-debug.log"
+          RUN_EXIT=$?
+          set -e
+
+          printf '%s\n' "$RUN_EXIT" > "$EVIDENCE_DIR/run-exit-code.txt"
+
+          docker inspect --format '{{json .HostConfig}}' \
+            "$CONTAINER_NAME" > "$EVIDENCE_DIR/host-config.json"
+
+          docker inspect --format '{{json .Mounts}}' \
+            "$CONTAINER_NAME" > "$EVIDENCE_DIR/mounts.json"
+
+          docker inspect --format '{{json .State}}' \
+            "$CONTAINER_NAME" > "$EVIDENCE_DIR/state.json"
+
+          docker inspect --format '{{.Config.User}}' \
+            "$CONTAINER_NAME" > "$EVIDENCE_DIR/user.txt"
+
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import re
+          from pathlib import Path
+
+          root = Path("runtime-linkage-evidence")
+
+          probe = json.loads((root / "probe.json").read_text())
+          host = json.loads((root / "host-config.json").read_text())
+          mounts = json.loads((root / "mounts.json").read_text())
+          state = json.loads((root / "state.json").read_text())
+          user = (root / "user.txt").read_text().strip()
+          image_id = (root / "image-id.txt").read_text().strip()
+          image_sha = (root / "image-source-sha.txt").read_text().strip()
+          run_exit = int((root / "run-exit-code.txt").read_text().strip())
+          expected_sha = __import__("os").environ["EXPECTED_SHA"]
+
+          assert run_exit == 0, f"Container exit code: {run_exit}"
+          assert state.get("ExitCode") == 0, state
+          assert state.get("Status") == "exited", state
+          assert state.get("Pid", 0) > 0, state
+
+          assert re.fullmatch(r"sha256:[0-9a-f]{64}", image_id)
+          assert image_sha == expected_sha
+
+          assert host.get("NetworkMode") == "none"
+          assert host.get("ReadonlyRootfs") is True
+          assert "ALL" in (host.get("CapDrop") or [])
+          assert any(
+              "no-new-privileges" in item
+              for item in (host.get("SecurityOpt") or [])
+          )
+          assert host.get("Memory") == 768 * 1024 * 1024
+          assert host.get("NanoCpus") == 1_000_000_000
+          assert host.get("PidsLimit") == 128
+          assert user == "10001:10001"
+
+          assert not any(m.get("Type") == "bind" for m in mounts), mounts
+          assert any(
+              m.get("Type") == "tmpfs" and m.get("Destination") == "/tmp"
+              for m in mounts
+          ), mounts
+
+          assert probe["schema"] == "HCM_RUNTIME_LINKAGE_OBSERVATION_V1"
+          assert probe["authority"] == "NONE"
+          assert probe["classification"] == (
+              "NON_CONFIRMATORY_RUNTIME_OBSERVATION_ONLY"
+          )
+          assert probe["status"] == "OBSERVED"
+          assert probe["source_identity"]["expected_source_sha"] == expected_sha
+          assert probe["process"]["uid"] == 10001
+          assert probe["process"]["gid"] == 10001
+
+          workload = probe["workload"]
+          assert workload["sqlite_fts5_compiled"] is True
+          assert workload["sqlite_fts5_status"] == "EXERCISED"
+          assert workload["sqlite_fts5_match_count"] == 1
+          assert workload["tls_context_created"] is True
+          assert workload["zlib_round_trip_ok"] is True
+          assert workload["network_access_attempted"] is False
+          assert workload["quic_api_exercised"] is False
+          assert workload["real_dataset_read"] is False
+          assert workload["generate_report_invoked"] is False
+          assert workload["strict_claim_loaded"] is False
+          assert workload["scientific_metric_computed"] is False
+
+          target_paths = probe["runtime_linkage"]["target_library_paths"]
+          for token in (
+              "_ssl", "_sqlite3", "libssl.so", "libcrypto.so", "libsqlite3.so"
+          ):
+              assert any(token in path for path in target_paths), (
+                  f"Expected mapped library not observed: {token}"
+              )
+
+          log_path = root / "ld-debug.log"
+          log_bytes = log_path.stat().st_size
+          assert 0 < log_bytes <= 16 * 1024 * 1024, (
+              f"LD_DEBUG log size outside permitted range: {log_bytes}"
+          )
+          log = log_path.read_text(encoding="utf-8", errors="replace")
+
+          patterns = {
+              "python_ssl_to_libssl":
+                  r"binding file .*_ssl[^ ]*.* to .*libssl\.so",
+              "python_ssl_to_libcrypto":
+                  r"binding file .*_ssl[^ ]*.* to .*libcrypto\.so",
+              "python_sqlite_to_libsqlite3":
+                  r"binding file .*_sqlite3[^ ]*.* to .*libsqlite3\.so",
+          }
+
+          binding_summary = {}
+          for label, pattern in patterns.items():
+              matches = [
+                  line for line in log.splitlines()
+                  if re.search(pattern, line)
+              ]
+              assert matches, f"Required symbol binding not observed: {label}"
+              binding_summary[label] = {
+                  "matching_line_count": len(matches),
+                  "examples": matches[:5],
+              }
+
+          (root / "binding-summary.json").write_text(
+              json.dumps(binding_summary, indent=2, sort_keys=True) + "\n"
+          )
+
+          validation = {
+              "schema": "HCM_RUNTIME_LINKAGE_VALIDATION_V1",
+              "authority": "NONE",
+              "classification": "NON_CONFIRMATORY_RUNTIME_OBSERVATION_ONLY",
+              "source_sha": expected_sha,
+              "image_id": image_id,
+              "container_exit_code": run_exit,
+              "container_user": user,
+              "network_mode": host.get("NetworkMode"),
+              "readonly_rootfs": host.get("ReadonlyRootfs"),
+              "cap_drop": host.get("CapDrop"),
+              "security_opt": host.get("SecurityOpt"),
+              "memory_bytes": host.get("Memory"),
+              "nano_cpus": host.get("NanoCpus"),
+              "pids_limit": host.get("PidsLimit"),
+              "mount_types": sorted({m.get("Type") for m in mounts}),
+              "ld_debug_bytes": log_bytes,
+              "binding_groups_observed": sorted(binding_summary),
+              "mapped_target_paths": target_paths,
+              "scientific_claim_authority": "NONE",
+              "production_call_reachability": "NOT_ESTABLISHED",
+              "exploitability": "NOT_ASSESSED",
+          }
+
+          (root / "validation.json").write_text(
+              json.dumps(validation, indent=2, sort_keys=True) + "\n"
+          )
+          print("EXACT_SHA_IMAGE_PROCESS_IDENTITY_VERIFIED")
+          print("RUNTIME_LIBRARY_MAPPINGS_OBSERVED")
+          print("REQUIRED_SYMBOL_BINDINGS_OBSERVED")
+          print("NON_CONFIRMATORY_BOUNDARY_VERIFIED")
+          PY
+
+          (
+            cd "$EVIDENCE_DIR"
+            sha256sum \
+              probe.json \
+              ld-debug.log \
+              image-id.txt \
+              image-source-sha.txt \
+              run-exit-code.txt \
+              binding-summary.json \
+              validation.json \
+              > SHA256SUMS
+          )
           
       - name: Install pinned Trivy CLI
         shell: bash
@@ -718,6 +946,14 @@ jobs:
             container-evidence/trivy-archive.sha256
             container-evidence/trivy-version.txt
             trivy-image-results.json
+            runtime-linkage-evidence/probe.json
+            runtime-linkage-evidence/ld-debug.log
+            runtime-linkage-evidence/image-id.txt
+            runtime-linkage-evidence/image-source-sha.txt
+            runtime-linkage-evidence/run-exit-code.txt
+            runtime-linkage-evidence/binding-summary.json
+            runtime-linkage-evidence/validation.json
+            runtime-linkage-evidence/SHA256SUMS
           )
 
           for file in "${files[@]}"; do
@@ -735,6 +971,7 @@ jobs:
           name: container-security-evidence-${{ github.run_id }}
           path: |
             container-evidence/
+            runtime-linkage-evidence/
             trivy-image-results.json
           if-no-files-found: warn
           retention-days: 90
