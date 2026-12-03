@@ -176,33 +176,10 @@ def main() -> int:
         encoding="utf-8",
         errors="replace",
     )
-
-    tmp_mount_records = []
-
-    for line in mountinfo_text.splitlines():
-        if " - " not in line:
-            continue
-
-        before, after = line.split(" - ", 1)
-        before_fields = before.split()
-        after_fields = after.split()
-
-        if len(before_fields) < 6 or len(after_fields) < 3:
-            continue
-
-        mount_point = before_fields[4]
-
-        if mount_point != "/tmp":
-            continue
-
-        tmp_mount_records.append({
-            "mount_point": mount_point,
-            "mount_options": before_fields[5].split(","),
-            "filesystem_type": after_fields[0],
-            "source": after_fields[1],
-            "super_options": after_fields[2].split(","),
-            "raw_line": line,
-        })
+    tmp_mount_records = parse_mountinfo(
+        mountinfo_text,
+        mount_point="/tmp",
+    )
     mapped_paths = parse_proc_maps(maps_text)
     target_paths = select_target_paths(mapped_paths)
 
