@@ -806,6 +806,7 @@ jobs:
           mount_observation = probe["mount_observation"]
           tmp_records = mount_observation["tmp_mount_records"]
 
+          assert mount_observation["source"] == "/proc/self/mountinfo"
           assert mount_observation["tmp_mount_record_count"] == 1, (
               mount_observation
           )
