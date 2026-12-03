@@ -1,4 +1,18 @@
-Archived GitHub Actions evidence
-These are byte-for-byte copies of the GitHub Actions artifact ZIP archives. Each run directory has a SHA256SUMS manifest computed from the archived ZIP bytes. Artifact IDs, sizes, digests, run IDs, workflow identities, and expiry metadata are also recorded in security/ARTIFACT_LEDGER_APPEND_20261202_RUN46764371042.md.
-The GitHub-hosted artifacts remain subject to their original expiry metadata. These copies are intended to preserve the exact evidence bytes in the repository once this directory is committed on the Review branch.
-No artifact has been modified or re-packed inside its run directory.
+# Archived GitHub Actions Evidence
+
+This directory preserves GitHub Actions artifact ZIP files under run-specific folders on the Review branch.
+
+Each run folder should contain:
+- the original ZIP artifact files;
+- a `SHA256SUMS` manifest;
+- a separate append-only ledger record containing artifact IDs, byte sizes, SHA-256 values, run IDs, workflow identities, and retention expiry timestamps.
+
+The original GitHub Actions artifacts remain subject to their provider retention expiry. Repository copies are versioned evidence, but their exact byte identity should be re-verified from a clean clone before being described as independently re-hashed byte-for-byte copies.
+
+Relevant ledger records include:
+
+- `security/ARTIFACT_LEDGER_APPEND_20261202_RUN46764371042.md`
+- `security/evidence/POST_ARCHIVE_REVIEW_20261203_RUN46973058956.md`
+- `security/ARTIFACT_LEDGER_APPEND_20261203_RUN46973058956.md`
+
+No artifact is modified or re-packed intentionally. Historical run evidence must remain append-only and must not be replaced by newer results.
