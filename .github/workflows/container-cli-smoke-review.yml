@@ -765,7 +765,14 @@ jobs:
           assert host.get("PidsLimit") == 128
           assert user == "10001:10001"
 
+          assert isinstance(mounts, list), mounts
           assert not any(m.get("Type") == "bind" for m in mounts), mounts
+
+          tmpfs = host.get("Tmpfs") or {}
+          assert tmpfs.get("/tmp") == (
+              "rw,noexec,nosuid,nodev,size=64m"
+          ), tmpfs
+          
           assert any(
               m.get("Type") == "tmpfs" and m.get("Destination") == "/tmp"
               for m in mounts
