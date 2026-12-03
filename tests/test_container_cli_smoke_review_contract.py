@@ -21,6 +21,20 @@ CALLER = (
 
 class ContainerSmokeContractTests(unittest.TestCase):
 
+    def test_isolated_test_scope_documents_exclusions(self):
+        scope_path = (
+            ROOT / "security" / "REVIEW_ISOLATED_TEST_SCOPE_V1.md"
+        )
+
+        self.assertTrue(scope_path.is_file())
+
+        scope = scope_path.read_text(encoding="utf-8")
+
+        self.assertIn("Explicit exclusions", scope)
+        self.assertIn("scripts.generate_report", scope)
+        self.assertIn("NOT MEASURED", scope)
+        self.assertIn("UNKNOWN", scope)
+        
     def test_cleanup_trap_precedes_container_and_canary_creation(self):
         start = WORKFLOW.index(
             'CANARY_FILE="$RUNNER_TEMP/hcm-host-secret-canary.txt"'
@@ -138,6 +152,24 @@ class ContainerSmokeContractTests(unittest.TestCase):
             CALLER,
             r"(?m)^[ \t]*uses:[ \t]*\$/\.github/workflows/"
             r"dependency-vulnerability-inventory\.yml[ \t]*$",
+        )
+
+    def test_effective_tmpfs_uses_mountinfo(self):
+        self.assertIn(
+            'assert mount_observation["source"] == "/proc/self/mountinfo"',
+            WORKFLOW,
+        )
+        self.assertIn(
+            'assert tmp_record["source"] == "tmpfs"',
+            WORKFLOW,
+        )
+        self.assertIn(
+            'assert tmp_record["filesystem_type"] == "tmpfs"',
+            WORKFLOW,
+        )
+        self.assertNotIn(
+            'm.get("Type") == "tmpfs" and m.get("Destination") == "/tmp"',
+            WORKFLOW,
         )
     
     def test_actionlint_inventory_fails_closed_on_find_error_or_empty_target(self):
