@@ -815,6 +815,7 @@ jobs:
 
           assert tmp_record["mount_point"] == "/tmp", tmp_record
           assert tmp_record["filesystem_type"] == "tmpfs", tmp_record
+          assert tmp_record["source"] == "tmpfs", tmp_record
 
           assert "rw" in tmp_record["mount_options"], tmp_record
           assert "noexec" in tmp_record["mount_options"], tmp_record
