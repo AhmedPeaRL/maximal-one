@@ -766,17 +766,32 @@ jobs:
           assert user == "10001:10001"
 
           assert isinstance(mounts, list), mounts
-          assert not any(m.get("Type") == "bind" for m in mounts), mounts
+
+          bind_mounts = [
+              item for item in mounts
+              if item.get("Type") == "bind"
+          ]
+          assert not bind_mounts, bind_mounts
 
           tmpfs = host.get("Tmpfs") or {}
-          assert tmpfs.get("/tmp") == (
-              "rw,noexec,nosuid,nodev,size=64m"
-          ), tmpfs
-          
-          assert any(
-              m.get("Type") == "tmpfs" and m.get("Destination") == "/tmp"
-              for m in mounts
-          ), mounts
+          tmpfs_entry = tmpfs.get("/tmp")
+
+          assert isinstance(tmpfs_entry, str), tmpfs
+
+          tmpfs_options = {
+              item.strip()
+              for item in tmpfs_entry.split(",")
+          }
+
+          required_options = {
+              "rw",
+              "noexec",
+              "nosuid",
+              "nodev",
+              "size=64m",
+          }
+
+          assert required_options.issubset(tmpfs_options), tmpfs_entry
 
           assert probe["schema"] == "HCM_RUNTIME_LINKAGE_OBSERVATION_V1"
           assert probe["authority"] == "NONE"
@@ -787,6 +802,23 @@ jobs:
           assert probe["source_identity"]["expected_source_sha"] == expected_sha
           assert probe["process"]["uid"] == 10001
           assert probe["process"]["gid"] == 10001
+
+          mount_observation = probe["mount_observation"]
+          tmp_records = mount_observation["tmp_mount_records"]
+
+          assert mount_observation["tmp_mount_record_count"] == 1, (
+              mount_observation
+          )
+
+          tmp_record = tmp_records[0]
+
+          assert tmp_record["mount_point"] == "/tmp", tmp_record
+          assert tmp_record["filesystem_type"] == "tmpfs", tmp_record
+
+          assert "rw" in tmp_record["mount_options"], tmp_record
+          assert "noexec" in tmp_record["mount_options"], tmp_record
+          assert "nosuid" in tmp_record["mount_options"], tmp_record
+          assert "nodev" in tmp_record["mount_options"], tmp_record
 
           workload = probe["workload"]
           assert workload["sqlite_fts5_compiled"] is True
