@@ -110,6 +110,8 @@ class StaticCallGraphInventoryTests(unittest.TestCase):
             "from pathlib import Path\n"
             "def read_file():\n"
             "    return Path('input.csv').read_text()\n"
+            "def write_file():\n"
+            "    Path('output.csv').write_text('data')\n"
         )
 
         result = analyze_source(
@@ -118,11 +120,63 @@ class StaticCallGraphInventoryTests(unittest.TestCase):
             {}
         )
 
-        self.assertTrue(
-            any(
-                item["call"] == "Path.read_text"
-                for item in result["file_operations"]
-            )
+        detected = {
+            item["call"]
+            for item in result["file_operations"]
+        }
+
+        self.assertIn(
+            "Path.read_text",
+            detected
+        )
+
+        self.assertIn(
+            "Path.write_text",
+            detected
+        )
+
+    def test_subprocess_arguments_are_preserved(self):
+
+        source = (
+            "import subprocess\n"
+            "import sys\n"
+            "from pathlib import Path\n"
+            "def prepare():\n"
+            "    script = Path('scripts/prepare_canonical_inputs.py')\n"
+            "    subprocess.run([sys.executable, str(script)], check=True)\n"
+        )
+
+        result = analyze_source(
+            source,
+            "scripts.example",
+            {}
+        )
+
+        self.assertEqual(
+            len(result["process_operations"]),
+            1
+        )
+
+        operation = result["process_operations"][0]
+
+        self.assertEqual(
+            operation["call"],
+            "subprocess.run"
+        )
+
+        self.assertIn(
+            "str(script)",
+            operation["arguments_ast"]
+        )
+
+        self.assertIn(
+            "check",
+            operation["keyword_names"]
+        )
+
+        self.assertIn(
+            "scripts/prepare_canonical_inputs.py",
+            result["script_path_literals"]
         )
 
     def test_exact_sha_is_preserved(self):
