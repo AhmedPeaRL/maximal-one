@@ -169,6 +169,16 @@ class StaticCallGraphInventoryTests(unittest.TestCase):
             operation["arguments_ast"]
         )
 
+        self.assertEqual(
+            operation["resolved_targets"],
+            [
+                {
+                    "kind": "script_path",
+                    "target": "scripts/prepare_canonical_inputs.py"
+                }
+            ]
+        )
+
         self.assertIn(
             "check",
             operation["keyword_names"]
@@ -178,6 +188,102 @@ class StaticCallGraphInventoryTests(unittest.TestCase):
             "scripts/prepare_canonical_inputs.py",
             result["script_path_literals"]
         )
+
+    def test_subprocess_targets_are_traversed(self):
+
+        with tempfile.TemporaryDirectory() as tmp:
+
+            root = Path(tmp)
+
+            (root / "scripts").mkdir()
+            (root / "analysis").mkdir()
+
+            (root / "Dockerfile").write_text(
+                'ENTRYPOINT ["python", "-m", "scripts.entry"]\n',
+                encoding="utf-8"
+            )
+
+            (root / "scripts" / "__init__.py").write_text(
+                "",
+                encoding="utf-8"
+            )
+
+            (root / "analysis" / "__init__.py").write_text(
+                "",
+                encoding="utf-8"
+            )
+
+            (root / "scripts" / "entry.py").write_text(
+                "import subprocess\n"
+                "import sys\n"
+                "from pathlib import Path\n"
+                "def run():\n"
+                "    child = Path('scripts/child.py')\n"
+                "    subprocess.run([sys.executable, '-m', "
+                "'scripts.worker'], check=True)\n"
+                "    subprocess.run([sys.executable, "
+                "str(child)], check=True)\n",
+                encoding="utf-8"
+            )
+
+            (root / "scripts" / "worker.py").write_text(
+                "from analysis.leaf import value\n",
+                encoding="utf-8"
+            )
+
+            (root / "scripts" / "child.py").write_text(
+                "from analysis.leaf import value\n",
+                encoding="utf-8"
+            )
+
+            (root / "analysis" / "leaf.py").write_text(
+                "def value():\n"
+                "    return 1\n",
+                encoding="utf-8"
+            )
+
+            result = build_inventory(
+                root,
+                "c" * 40
+            )
+
+            self.assertIn(
+                "scripts.worker",
+                result["modules"]
+            )
+
+            self.assertIn(
+                "scripts.child",
+                result["modules"]
+            )
+
+            self.assertIn(
+                "analysis.leaf",
+                result["modules"]
+            )
+
+            targets = {
+                (
+                    item["target_kind"],
+                    item["target"]
+                )
+                for item in result["subprocess_targets"]
+            }
+
+            self.assertIn(
+                ("module", "scripts.worker"),
+                targets
+            )
+
+            self.assertIn(
+                ("script_path", "scripts/child.py"),
+                targets
+            )
+
+            self.assertEqual(
+                result["unresolved_process_targets"],
+                []
+            )
 
     def test_exact_sha_is_preserved(self):
 
