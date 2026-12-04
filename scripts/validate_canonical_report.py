@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import argparse
 from pathlib import Path
 
 REPORT_PATH = Path(
@@ -57,22 +58,27 @@ def exact_delta(
         float(b)
     )
 
-def main():
+def load_report(report_path):
+    report_path = Path(report_path)
+
     require(
-        REPORT_PATH.exists(),
-        f"missing report: {REPORT_PATH}",
+        report_path.is_file(),
+        f"missing report: {report_path}",
     )
 
+    with report_path.open(
+        "r",
+        encoding="utf-8",
+    ) as f:
+        return json.load(f)
+
+def main(report_path=REPORT_PATH):
+    report = load_report(report_path)
+   
     require(
         CLAIM_PATH.exists(),
         f"missing claim specification: {CLAIM_PATH}",
     )
-
-    with REPORT_PATH.open(
-        "r",
-        encoding="utf-8",
-    ) as f:
-        report = json.load(f)
 
     with CLAIM_PATH.open(
         "r",
@@ -829,4 +835,20 @@ def main():
     )
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--report-path",
+        type=Path,
+        default=REPORT_PATH,
+        help=(
+            "Exact canonical report path to validate. "
+            "Defaults to artifacts/canonical_report.json."
+        ),
+    )
+
+    args = parser.parse_args()
+
+    main(
+        report_path=args.report_path
+    )
