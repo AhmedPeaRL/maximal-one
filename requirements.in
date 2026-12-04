@@ -26,3 +26,6 @@ jsonschema==4.26.0
 
 # Required by analysis/system_health_check.py.
 psutil==7.2.2
+
+# Required for statement and branch coverage evidence.
+coverage==7.18.0
