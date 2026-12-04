@@ -1,0 +1,88 @@
+# Output-dir Regression Evidence
+
+**Status:** ENGINEERING REGRESSION PASS  
+**Final scientific disposition:** PENDING  
+**Branch:** review/type1-v4-remediation
+
+## Source
+
+- Commit:
+  d83171b0724e6c0521579766cb0dd1e1b3538982
+
+## Workflow
+
+- Workflow:
+  Static Call-Graph Inventory (Review Only)
+
+- Run:
+  47396348060
+
+- Job:
+  145262776102
+
+## Artifact
+
+- Artifact ID:
+  15871544212
+
+- Name:
+  static-call-graph-inventory-47396348060
+
+- Size:
+  36848 bytes
+
+- SHA-256:
+  6b9062ef999132ebd887583c57bd6e26d64ea5370c9055d8226f7e4bee3d5b97
+
+## Regression Evidence
+
+- Static inventory tests: PASSED
+- Output-dir contract tests: PASSED
+- Exact pushed commit verification: PASSED
+- Validator subprocess target resolution: RESOLVED
+- Unresolved subprocess targets: 0
+
+## Inventory Summary
+
+- Reachable local modules: 25
+- Import edges: 116
+- Call sites: 1766
+- File operations: 49
+- Process operations: 3
+- Subprocess targets: 3
+- Unresolved process targets: 0
+- Unresolved dynamic imports: 0
+- Network-capable symbols found: 0
+
+## Scope Limitations
+
+This artifact is a static AST inventory.
+
+It is not a complete runtime call graph.
+
+Absence of a network-capable symbol in this inventory
+does not prove that network activity is impossible.
+
+The output-dir regression tests verify path selection,
+missing-path behavior, and explicit validator argument
+forwarding.
+
+The full scientific generator workload was not executed
+as part of this regression.
+
+## Disposition
+
+Output-dir path contract:
+ENGINEERING REGRESSION PASS.
+
+Final exact-commit rescan:
+PENDING.
+
+Independent review:
+PENDING.
+
+Scientific claim support:
+NOT ESTABLISHED.
+
+Promotion authority:
+NONE.
