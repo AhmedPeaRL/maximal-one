@@ -141,6 +141,14 @@ def dotted(node: ast.AST) -> str:
             if prefix else node.attr
         )
 
+    # Preserve method names when the receiver is a call,
+    # e.g. Path("input.csv").read_text()
+    if isinstance(node, ast.Call):
+        return dotted(node.func)
+
+    if isinstance(node, ast.Subscript):
+        return dotted(node.value)
+
     return "<dynamic>"
 
 
@@ -300,7 +308,16 @@ def analyze_source(
             ):
                 process_operations.append({
                     "line": node.lineno,
-                    "call": name
+                    "call": name,
+                    "arguments_ast": (
+                        ast.unparse(node.args[0])
+                        if node.args
+                        else None
+                    ),
+                    "keyword_names": sorted(
+                        keyword.arg or "<dynamic>"
+                        for keyword in node.keywords
+                    )
                 })
 
                 if node.args and isinstance(
