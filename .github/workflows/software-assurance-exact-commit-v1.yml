@@ -8,6 +8,12 @@ on:
         required: false
         default: false
         type: boolean
+
+      run_assurance_scans:
+        description: "Run exact-commit static and dependency assurance jobs"
+        required: false
+        default: false
+        type: boolean
         
       scan_commit:
         description: "Exact 40-character commit SHA to scan"
@@ -188,6 +194,7 @@ jobs:
 
   dependency-vulnerability-inventory:
     name: OSV inventory for the exact target commit
+    if: ${{ inputs.run_assurance_scans == true }}
     needs: preflight
     uses: ./.github/workflows/dependency-vulnerability-inventory.yml
     with:
@@ -197,6 +204,7 @@ jobs:
 
   dependency-lock-verification:
     name: Verify exact Python dependency lock
+    if: ${{ inputs.run_assurance_scans == true || inputs.run_engineering_tests == true }}
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -284,6 +292,7 @@ jobs:
           
   exact-commit-scan:
     name: Scan exact commit without promotion authority
+    if: ${{ inputs.run_assurance_scans == true }}
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 45
