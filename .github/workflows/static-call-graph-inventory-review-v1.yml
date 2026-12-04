@@ -56,6 +56,15 @@ jobs:
             -p "test_static_call_graph_inventory_v1.py" \
             -v
 
+      - name: Run output-dir contract regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m unittest \
+            tests.test_output_dir_contract \
+            -v
+
       - name: Generate exact-commit static inventory
         shell: bash
         env:
