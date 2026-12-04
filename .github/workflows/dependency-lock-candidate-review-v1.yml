@@ -1,0 +1,158 @@
+name: Dependency Lock Candidate (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - requirements.in
+      - requirements-lock.txt
+      - requirements-tools.in
+      - requirements-tools.lock
+      - .github/workflows/dependency-lock-candidate-review-v1.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-lock-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate-lock-candidate:
+    name: Generate hashed dependency lock candidates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_REF: refs/heads/review/type1-v4-remediation
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "$EXPECTED_REF"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.18"
+
+      - name: Install pinned lock-generation tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install \
+            --disable-pip-version-check \
+            "pip-tools==7.7.0"
+
+      - name: Generate toolchain lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip-compile \
+            --allow-unsafe \
+            --generate-hashes \
+            --output-file=requirements-tools.lock \
+            requirements-tools.in
+
+      - name: Generate runtime lock candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip-compile \
+            --allow-unsafe \
+            --generate-hashes \
+            --upgrade-package coverage \
+            --output-file=requirements-lock.txt \
+            requirements.in
+
+      - name: Verify pinned packages and hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          from pathlib import Path
+
+          def verify(path, package, version):
+              lines = Path(path).read_text(
+                  encoding="utf-8"
+              ).splitlines()
+
+              expected = f"{package}=={version}"
+
+              indexes = [
+                  i for i, line in enumerate(lines)
+                  if line.startswith(expected)
+              ]
+
+              assert len(indexes) == 1, (
+                  f"{expected} missing or duplicated in {path}"
+              )
+
+              block = [lines[indexes[0]]]
+
+              for line in lines[indexes[0] + 1:]:
+                  if line and not line[0].isspace():
+                      break
+                  block.append(line)
+
+              assert any(
+                  "--hash=sha256:" in line
+                  for line in block
+              ), f"SHA-256 hash missing for {expected}"
+
+          verify(
+              "requirements-lock.txt",
+              "coverage",
+              "7.18.0",
+          )
+
+          verify(
+              "requirements-tools.lock",
+              "pip-tools",
+              "7.7.0",
+          )
+          PY
+
+      - name: Record lock-generation environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          {
+            echo "source_commit=$GITHUB_SHA"
+            python --version
+            python -m pip --version
+            pip-compile --version
+            sha256sum requirements.in
+            sha256sum requirements-tools.in
+            sha256sum requirements-lock.txt
+            sha256sum requirements-tools.lock
+          } > artifacts/lock-generation.txt
+
+      - name: Upload lock candidates
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dependency-lock-candidate-${{ github.run_id }}
+          path: |
+            requirements-lock.txt
+            requirements-tools.lock
+            artifacts/lock-generation.txt
+          if-no-files-found: error
+          retention-days: 90
