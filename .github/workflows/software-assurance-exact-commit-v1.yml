@@ -3,6 +3,12 @@ name: Exact Commit Software Assurance
 on:
   workflow_dispatch:
     inputs:
+      run_isolated_tests:
+        description: "Run bounded pure-function and workflow-contract tests only"
+        required: false
+        default: false
+        type: boolean
+        
       scan_commit:
         description: "Exact 40-character commit SHA to scan"
         required: true
@@ -52,6 +58,124 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$TARGET_SHA" = "$GITHUB_SHA"
 
+  isolated-review-tests:
+    name: Bounded isolated pure-function and contract tests
+    if: ${{ inputs.run_isolated_tests == true }}
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact Review commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.scan_commit }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact target identity
+        shell: bash
+        env:
+          TARGET_SHA: ${{ inputs.scan_commit }}
+          EXPECTED_REF: refs/heads/review/type1-v4-remediation
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = "$EXPECTED_REF"
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          test "$TARGET_SHA" = "$GITHUB_SHA"
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.15"
+
+      - name: Run bounded isolated tests
+        shell: bash
+        env:
+          TARGET_SHA: ${{ inputs.scan_commit }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p isolated-test-evidence
+
+          # Virtual-memory ceiling: 256 MiB.
+          ulimit -v 262144
+
+          set +e
+
+          timeout --signal=TERM 10s \
+            python -m unittest discover \
+              -s tests \
+              -p 'test_runtime_linkage_probe_v1.py' \
+              -v \
+              > isolated-test-evidence/runtime-linkage-tests.txt 2>&1
+
+          RUNTIME_CODE=$?
+
+          timeout --signal=TERM 10s \
+            python -m unittest discover \
+              -s tests \
+              -p 'test_container_cli_smoke_review_contract.py' \
+              -v \
+              > isolated-test-evidence/container-contract-tests.txt 2>&1
+
+          CONTRACT_CODE=$?
+
+          set -e
+
+          RUNTIME_CODE="$RUNTIME_CODE" \
+          CONTRACT_CODE="$CONTRACT_CODE" \
+          TARGET_SHA="$TARGET_SHA" \
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = {
+              "schema": "HCM_ISOLATED_REVIEW_TESTS_V1",
+              "source_commit": os.environ["TARGET_SHA"],
+              "runtime_linkage_test_exit_code": int(
+                  os.environ["RUNTIME_CODE"]
+              ),
+              "container_contract_test_exit_code": int(
+                  os.environ["CONTRACT_CODE"]
+              ),
+              "limits": {
+                  "timeout_seconds_per_test_group": 10,
+                  "virtual_memory_bytes": 268435456,
+                  "fuzz_cases": 256,
+                  "max_fuzz_input_chars": 256,
+                  "max_fuzz_total_chars": 65536
+              },
+              "classification": "NON_SCIENTIFIC_ENGINEERING_TESTS_ONLY",
+              "authority": "NONE"
+          }
+
+          Path(
+              "isolated-test-evidence/test-manifest.json"
+          ).write_text(
+              json.dumps(report, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          print(json.dumps(report, indent=2))
+          PY
+
+          if [[ "$RUNTIME_CODE" -ne 0 || "$CONTRACT_CODE" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Upload isolated test evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: isolated-review-tests-${{ github.run_id }}
+          path: isolated-test-evidence/
+          if-no-files-found: warn
+          retention-days: 90
+          
   container-smoke:
     name: Review-only container smoke
     if: ${{ inputs.run_container_smoke == true }}
@@ -78,7 +202,6 @@ jobs:
     timeout-minutes: 180
     permissions:
       contents: read
-
     steps:
       - name: Checkout exact target commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -164,7 +287,6 @@ jobs:
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-
     steps:
       - name: Checkout workflow definition
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
