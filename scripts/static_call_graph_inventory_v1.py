@@ -203,6 +203,33 @@ def analyze_source(
     network_symbols = []
     script_path_literals = []
 
+    script_path_bindings = {}
+
+    for candidate in ast.walk(tree):
+
+        if isinstance(candidate, ast.Assign):
+            targets = candidate.targets
+            value = candidate.value
+
+        elif isinstance(candidate, ast.AnnAssign):
+            targets = [candidate.target]
+            value = candidate.value
+
+        else:
+            continue
+
+        if (
+            len(targets) == 1
+            and isinstance(targets[0], ast.Name)
+            and isinstance(value, ast.Call)
+            and dotted(value.func).rsplit(".", 1)[-1] == "Path"
+            and value.args
+        ):
+            path_value = literal_string(value.args[0])
+
+            if path_value:
+                script_path_bindings[targets[0].id] = path_value
+
     function_names = {
         node.name
         for node in ast.walk(tree)
@@ -306,6 +333,65 @@ def analyze_source(
                 leaf in PROCESS_CALLS
                 or name.startswith("subprocess.")
             ):
+
+                resolved_targets = []
+
+                if node.args and isinstance(
+                    node.args[0],
+                    (ast.List, ast.Tuple)
+                ):
+
+                    argv = node.args[0].elts
+
+                    for index, argument in enumerate(argv):
+
+                        literal = literal_string(argument)
+
+                        if (
+                            literal == "-m"
+                            and index + 1 < len(argv)
+                        ):
+
+                            target = literal_string(
+                                argv[index + 1]
+                            )
+
+                            if target:
+                                resolved_targets.append({
+                                    "kind": "module",
+                                    "target": target
+                                })
+
+                        if (
+                            literal
+                            and literal.endswith(".py")
+                        ):
+
+                            resolved_targets.append({
+                                "kind": "script_path",
+                                "target": literal
+                            })
+
+                        if (
+                            isinstance(argument, ast.Call)
+                            and dotted(argument.func) == "str"
+                            and argument.args
+                            and isinstance(
+                                argument.args[0],
+                                ast.Name
+                            )
+                        ):
+
+                            path_target = script_path_bindings.get(
+                                argument.args[0].id
+                            )
+
+                            if path_target:
+                                resolved_targets.append({
+                                    "kind": "script_path",
+                                    "target": path_target
+                                })
+
                 process_operations.append({
                     "line": node.lineno,
                     "call": name,
@@ -317,37 +403,22 @@ def analyze_source(
                     "keyword_names": sorted(
                         keyword.arg or "<dynamic>"
                         for keyword in node.keywords
-                    )
+                    ),
+                    "resolved_targets": resolved_targets
                 })
 
-                if node.args and isinstance(
-                    node.args[0],
-                    (ast.List, ast.Tuple)
-                ):
+                for target in resolved_targets:
 
-                    try:
-                        values = ast.literal_eval(
-                            node.args[0]
-                        )
-                    except Exception:
-                        values = []
+                    if target["kind"] == "module":
 
-                    if isinstance(values, (list, tuple)):
-
-                        for i, value in enumerate(values[:-1]):
-
-                            if (
-                                value == "-m"
-                                and isinstance(values[i + 1], str)
-                            ):
-                                dynamic_imports.append({
-                                    "line": node.lineno,
-                                    "call": name,
-                                    "target": values[i + 1],
-                                    "resolution": (
-                                        "SUBPROCESS_MODULE_LITERAL"
-                                    )
-                                })
+                        dynamic_imports.append({
+                            "line": node.lineno,
+                            "call": name,
+                            "target": target["target"],
+                            "resolution": (
+                                "SUBPROCESS_MODULE_LITERAL"
+                            )
+                        })
 
         elif isinstance(node, ast.Attribute):
 
@@ -462,6 +533,8 @@ def build_inventory(
     import_edges = []
     unresolved_dynamic = []
     script_references = set()
+    subprocess_target_records = []
+    unresolved_process_targets = []
 
     while queue:
 
@@ -532,6 +605,76 @@ def build_inventory(
             queue.extend(
                 edge["local_targets"]
             )
+
+        for operation in record["process_operations"]:
+
+            targets = operation.get(
+                "resolved_targets",
+                []
+            )
+
+            if not targets:
+
+                unresolved_process_targets.append({
+                    "source": module,
+                    "line": operation["line"],
+                    "call": operation["call"],
+                    "arguments_ast": operation.get(
+                        "arguments_ast"
+                    ),
+                    "classification": (
+                        "UNRESOLVED_PROCESS_TARGET"
+                    )
+                })
+
+                continue
+
+            for target in targets:
+
+                if target["kind"] == "module":
+
+                    target_module = target["target"]
+
+                else:
+
+                    target_module = module_from_path(
+                        root,
+                        target["target"]
+                    )
+
+                is_local = (
+                    target_module in index
+                    if target_module
+                    else False
+                )
+
+                target_record = {
+                    "source": module,
+                    "line": operation["line"],
+                    "call": operation["call"],
+                    "target_kind": target["kind"],
+                    "target": target["target"],
+                    "local_module": target_module,
+                    "classification": (
+                        "LOCAL"
+                        if is_local
+                        else "EXTERNAL_OR_UNRESOLVED"
+                    )
+                }
+
+                subprocess_target_records.append(
+                    target_record
+                )
+
+                if is_local:
+
+                    queue.append(target_module)
+
+                else:
+
+                    unresolved_process_targets.append(
+                        target_record
+                    )
 
         for item in record["dynamic_imports"]:
 
@@ -612,6 +755,8 @@ def build_inventory(
         "network_capable_symbols": collect(
             "network_capable_symbols"
         ),
+        "subprocess_targets": subprocess_target_records,
+        "unresolved_process_targets": unresolved_process_targets,
         "unresolved_dynamic_imports": (
             unresolved_dynamic
         ),
@@ -639,6 +784,8 @@ def render_markdown(data: dict) -> str:
         f"- Call sites: **{len(data['call_sites'])}**",
         f"- File operations: **{len(data['file_operations'])}**",
         f"- Process operations: **{len(data['process_operations'])}**",
+        f"- Subprocess targets: **{len(data['subprocess_targets'])}**",
+        f"- Unresolved subprocess targets: **{len(data['unresolved_process_targets'])}**",
         f"- Network-capable symbols: **{len(data['network_capable_symbols'])}**",
         f"- Unresolved dynamic imports: **{len(data['unresolved_dynamic_imports'])}**",
         "",
@@ -662,6 +809,34 @@ def render_markdown(data: dict) -> str:
     for item in data["process_operations"]:
         lines.append(
             f"- `{item['source']}:{item['line']}` — `{item['call']}`"
+        )
+
+    lines.extend([
+        "",
+        "## Subprocess targets",
+        ""
+    ])
+
+    for item in data["subprocess_targets"]:
+
+        lines.append(
+            f"- `{item['source']}:{item['line']}` — "
+            f"`{item['call']}` → `{item['target']}` "
+            f"({item['classification']})"
+        )
+
+    lines.extend([
+        "",
+        "## Unresolved subprocess targets",
+        ""
+    ])
+
+    for item in data["unresolved_process_targets"]:
+
+        lines.append(
+            f"- `{item['source']}:{item['line']}` — "
+            f"`{item['call']}` — "
+            f"`{item['classification']}`"
         )
 
     lines.extend([
