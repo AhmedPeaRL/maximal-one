@@ -55,9 +55,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           python -m pip install \
             --disable-pip-version-check \
-            "pip-tools==7.7.0"
+            --require-hashes \
+            -r requirements-tools.lock
+
+          python -m pip check
+
+          test "$(pip-compile --version)" = \
+            "pip-compile, version 7.7.0"
 
       - name: Generate toolchain lock
         shell: bash
