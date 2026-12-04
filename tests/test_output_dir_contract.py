@@ -1,12 +1,10 @@
+import ast
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from scripts.validate_canonical_report import load_report
-from scripts.report_validation_contract import (
-    build_validator_command,
-)
 
 
 class OutputDirReportPathTests(unittest.TestCase):
@@ -54,23 +52,60 @@ class OutputDirReportPathTests(unittest.TestCase):
                 "fresh-custom",
             )
 
-    def test_generator_validator_command_forwards_custom_path(self):
-        command = build_validator_command(
-            "/usr/bin/python3",
-            "scripts/validate_canonical_report.py",
-            "custom-output/canonical_report.json",
+    def test_generator_passes_custom_path_to_validator(self):
+        source_path = (
+            Path("scripts")
+            / "generate_report.py"
         )
 
+        source = source_path.read_text(
+            encoding="utf-8",
+        )
+
+        tree = ast.parse(source)
+
+        matching_calls = []
+
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+
+            if ast.unparse(node.func) != "subprocess.run":
+                continue
+
+            if not node.args:
+                continue
+
+            argv = node.args[0]
+
+            if not isinstance(argv, ast.List):
+                continue
+
+            if any(
+                isinstance(item, ast.Constant)
+                and item.value == "--report-path"
+                for item in argv.elts
+            ):
+                matching_calls.append(argv)
+
         self.assertEqual(
-            command,
+            len(matching_calls),
+            1,
+            "Expected exactly one explicit validator command",
+        )
+
+        argv = matching_calls[0].elts
+
+        self.assertEqual(
+            [ast.unparse(item) for item in argv],
             [
-                "/usr/bin/python3",
-                "scripts/validate_canonical_report.py",
-                "--report-path",
-                "custom-output/canonical_report.json",
+                "sys.executable",
+                "str(validation_script)",
+                "'--report-path'",
+                "str(output_path)",
             ],
         )
-        
+
     def test_missing_custom_report_does_not_fall_back_to_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
