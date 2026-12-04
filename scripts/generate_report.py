@@ -1675,6 +1675,8 @@ def main():
             [
                 sys.executable,
                 str(validation_script),
+                "--report-path",
+                output_path,
             ],
             check=True,
         )
