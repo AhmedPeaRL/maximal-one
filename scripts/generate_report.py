@@ -12,9 +12,6 @@ from analysis.fixed_precision import (
     recursively_freeze,
     freeze_float
 )
-from scripts.report_validation_contract import (
-    build_validator_command,
-)
 
 def is_valid_segment(x):
     if np.std(x) < 1e-3:
@@ -1675,11 +1672,12 @@ def main():
             )
 
         subprocess.run(
-            build_validator_command(
+            [
                 sys.executable,
-                validation_script,
-                output_path,
-            ),
+                str(validation_script),
+                "--report-path",
+                str(output_path),
+            ],
             check=True,
         )
 
