@@ -1,0 +1,81 @@
+name: Static Call-Graph Inventory (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-call-graph-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  static-inventory:
+    name: Build exact-commit static inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_REF: refs/heads/review/type1-v4-remediation
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = "$EXPECTED_REF"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.15"
+
+      - name: Run isolated static-inventory tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m unittest discover \
+            -s tests \
+            -p "test_static_call_graph_inventory_v1.py" \
+            -v
+
+      - name: Generate exact-commit static inventory
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          python scripts/static_call_graph_inventory_v1.py \
+            --expected-sha "$EXPECTED_SHA"
+
+          test -s artifacts/static_call_graph_inventory_v1.json
+          test -s artifacts/static_call_graph_inventory_v1.md
+
+      - name: Upload static inventory evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: static-call-graph-inventory-${{ github.run_id }}
+          path: |
+            artifacts/static_call_graph_inventory_v1.json
+            artifacts/static_call_graph_inventory_v1.md
+          if-no-files-found: warn
+          retention-days: 90
