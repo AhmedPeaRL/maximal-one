@@ -4,6 +4,9 @@ import unittest
 from pathlib import Path
 
 from scripts.validate_canonical_report import load_report
+from scripts.report_validation_contract import (
+    build_validator_command,
+)
 
 
 class OutputDirReportPathTests(unittest.TestCase):
@@ -51,6 +54,23 @@ class OutputDirReportPathTests(unittest.TestCase):
                 "fresh-custom",
             )
 
+    def test_generator_validator_command_forwards_custom_path(self):
+        command = build_validator_command(
+            "/usr/bin/python3",
+            "scripts/validate_canonical_report.py",
+            "custom-output/canonical_report.json",
+        )
+
+        self.assertEqual(
+            command,
+            [
+                "/usr/bin/python3",
+                "scripts/validate_canonical_report.py",
+                "--report-path",
+                "custom-output/canonical_report.json",
+            ],
+        )
+        
     def test_missing_custom_report_does_not_fall_back_to_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
