@@ -721,7 +721,7 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         "csv_structure": structural,
         "load_series_runs": parser_runs,
         "load_sunspots_run": canonical_run,
-        "audit_failures": collect_audit_failures(),
+        "audit_failures": collect_audit_failures(**report),
         "workspace_files_created": sorted(
             after_workspace - before_workspace
         ),
