@@ -153,7 +153,10 @@ def date_diagnostics(values) -> dict:
     }
 
 
-def csv_structure(path: Path) -> dict:
+def csv_structure(
+    path: Path,
+    skip_initial_lines: int = 0,
+) -> dict:
     """
     Count logical CSV records with csv.reader.
     reader.line_num tracks physical lines, so quoted multiline
@@ -166,6 +169,7 @@ def csv_structure(path: Path) -> dict:
         "physical_lines": 0,
         "expected_width": None,
         "malformed_width_records": 0,
+        "skipped_initial_lines": 0,
         "parser_error": None,
     }
 
@@ -182,6 +186,14 @@ def csv_structure(path: Path) -> dict:
         ) as stream:
             sample = stream.read(8192)
             stream.seek(0)
+            skipped_lines = 0
+
+            for _ in range(max(0, int(skip_initial_lines))):
+                if stream.readline() == "":
+                    break
+                skipped_lines += 1
+
+            sample = stream.read(8192)
 
             try:
                 dialect = csv.Sniffer().sniff(
@@ -191,7 +203,16 @@ def csv_structure(path: Path) -> dict:
             except csv.Error:
                 dialect = csv.excel
 
-            reader = csv.reader(stream, dialect, strict=True)
+            stream.seek(0)
+
+            for _ in range(skipped_lines):
+                stream.readline()
+
+            reader = csv.reader(
+                stream,
+                dialect,
+                strict=True,
+            )
             expected_width = None
 
             for row in reader:
@@ -206,7 +227,11 @@ def csv_structure(path: Path) -> dict:
                 elif len(row) != expected_width:
                     result["malformed_width_records"] += 1
 
-            result["physical_lines"] = reader.line_num
+            result["physical_lines"] = (
+                reader.line_num + skipped_lines
+            )
+
+            result["skipped_initial_lines"] = skipped_lines
             result["status"] = "SCANNED"
 
     except Exception as exc:
@@ -403,6 +428,131 @@ def workspace_files(root: Path, output_dir: Path) -> set[str]:
     return found
 
 
+def source_code_paths(root: Path) -> list[Path]:
+    return [
+        root / "scripts/input_resource_audit_v1.py",
+        root / "tests/test_input_resource_audit_v1.py",
+        root / "analysis/load_real_datasets.py",
+        root / "scripts/prepare_canonical_inputs.py",
+        root / ".github/workflows/input-resource-audit-review-v1.yml",
+    ]
+    
+
+def read_cgroup_limits() -> dict:
+    def read_value(path: str):
+        try:
+            return Path(path).read_text(
+                encoding="utf-8"
+            ).strip()
+        except (OSError, UnicodeError):
+            return None
+
+    return {
+        "cpu_max": read_value(
+            "/sys/fs/cgroup/cpu.max"
+        ),
+        "memory_max": read_value(
+            "/sys/fs/cgroup/memory.max"
+        ),
+    }
+
+
+def collect_audit_failures(report: dict) -> list[str]:
+    failures = []
+
+    optional_missing = {"extended"}
+
+    for item in report.get("load_series_runs", []):
+        dataset = item.get("dataset", "unknown")
+        status = item.get("status", "NO_STATUS")
+
+        if (
+            status == "MISSING_SOURCE"
+            and dataset in optional_missing
+        ):
+            continue
+
+        if status != "OK":
+            failures.append(
+                f"{dataset}: parser status is {status}"
+            )
+
+        measurement = item.get("measurement")
+
+        if not isinstance(measurement, dict):
+            failures.append(
+                f"{dataset}: missing measurement record"
+            )
+            continue
+
+        if measurement.get("timed_out"):
+            failures.append(
+                f"{dataset}: worker timed out"
+            )
+
+        if measurement.get("process_return_code") != 0:
+            failures.append(
+                f"{dataset}: non-zero process return code"
+            )
+
+        payload = measurement.get("stdout_json")
+
+        if not isinstance(payload, dict):
+            failures.append(
+                f"{dataset}: missing structured worker output"
+            )
+        elif payload.get("status") != "OK":
+            failures.append(
+                f"{dataset}: worker status is "
+                f"{payload.get('status')}"
+            )
+
+    canonical = report.get("load_sunspots_run", {})
+
+    if canonical.get("status") != "OK":
+        failures.append(
+            "canonical load_sunspots status is not OK"
+        )
+
+    if canonical.get("timed_out"):
+        failures.append(
+            "canonical load_sunspots timed out"
+        )
+
+    if canonical.get("process_return_code") != 0:
+        failures.append(
+            "canonical load_sunspots returned non-zero"
+        )
+
+    canonical_payload = canonical.get("stdout_json")
+
+    if (
+        not isinstance(canonical_payload, dict)
+        or canonical_payload.get("status") != "OK"
+    ):
+        failures.append(
+            "canonical load_sunspots has invalid worker output"
+        )
+
+    if report.get("changed_input_files"):
+        failures.append(
+            "input source files changed during audit"
+        )
+
+    if report.get("changed_source_code_files"):
+        failures.append(
+            "source code files changed during audit"
+        )
+
+    for item in report.get("csv_structure", []):
+        if item.get("status") == "PARSER_ERROR":
+            failures.append(
+                f"CSV structural scan failed: {item.get('path')}"
+            )
+
+    return failures
+
+
 def run_audit(root: Path, output_dir: Path) -> dict:
     root = root.resolve()
     output_dir = output_dir.resolve()
@@ -428,8 +578,22 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         for path in paths
     }
 
+    code_paths = source_code_paths(root)
+
+    code_before = {
+        str(path.relative_to(root)): fingerprint(path)
+        for path in code_paths
+    }
+
     structural = [
-        csv_structure(path)
+        csv_structure(
+            path,
+            skip_initial_lines=(
+                1
+                if path.name == "temperature_global.csv"
+                else 0
+            ),
+        )
         for path in paths
     ]
 
@@ -480,10 +644,27 @@ def run_audit(root: Path, output_dir: Path) -> dict:
             "path": BASE_DATASET,
         }
 
+    canonical_run["status"] = (
+        (canonical_run.get("stdout_json") or {}).get(
+            "status",
+            "NO_STRUCTURED_RESULT",
+        )
+    )
+
     after = {
         str(path.relative_to(root)): fingerprint(path)
         for path in paths
     }
+    code_after = {
+        str(path.relative_to(root)): fingerprint(path)
+        for path in code_paths
+    }
+
+    changed_source_code_files = [
+        key
+        for key in code_before
+        if code_before[key] != code_after[key]
+    ]
 
     after_workspace = workspace_files(root, output_dir)
 
@@ -524,13 +705,25 @@ def run_audit(root: Path, output_dir: Path) -> dict:
             "filesystem_free_bytes": (
                 psutil.disk_usage(str(root)).free
             ),
+            "cgroup_limits": read_cgroup_limits(),
+            "resource_scope_note": (
+                "Host-visible CPU and memory values are not "
+                "assumed to be container quotas. Raw cgroup "
+                "limits are recorded separately when available."
+            ),
         },
         "source_fingerprints_before": before,
         "source_fingerprints_after": after,
+        "source_code_fingerprints_before": code_before,
+        "source_code_fingerprints_after": code_after,
+        "changed_source_code_files": changed_source_code_files,
         "changed_input_files": changed_inputs,
         "csv_structure": structural,
         "load_series_runs": parser_runs,
-        "load_sunspots_run": canonical_run,
+        "audit_failures": collect_audit_failures({
+            **report,
+            "load_sunspots_run": canonical_run,
+        }),
         "workspace_files_created": sorted(
             after_workspace - before_workspace
         ),
@@ -568,6 +761,11 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         "schema": "HCM_INPUT_RESOURCE_AUDIT_HASH_MANIFEST_V1",
         "report": report_path.name,
         "report_sha256": sha256_file(report_path),
+        "report_size_bytes": report_path.stat().st_size,
+        "source_code_fingerprints_unchanged": (
+            not changed_source_code_files
+        ),
+        "changed_source_code_files": changed_source_code_files,
         "source_fingerprints_unchanged": not changed_inputs,
     }
 
