@@ -108,12 +108,46 @@ jobs:
 
           data = json.loads(report.read_text(encoding="utf-8"))
 
-          if data["changed_input_files"]:
+          if (
+              data["changed_input_files"]
+              or data.get("changed_source_code_files")
+          ):
               raise SystemExit(
-                  "Input source files changed during the audit"
+                  "Input or source code files changed during audit"
               )
 
           print("Input source fingerprints remained unchanged.")
+          PY
+
+      - name: Enforce parser audit status
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = Path(
+              "artifacts/input-resource-audit/"
+              "input_resource_audit_v1.json"
+          )
+
+          data = json.loads(
+              report.read_text(encoding="utf-8")
+          )
+
+          failures = data.get("audit_failures", [])
+
+          if failures:
+              print(json.dumps(failures, indent=2))
+              raise SystemExit(
+                  "INPUT_RESOURCE_AUDIT_FAILED"
+              )
+
+          print(
+              "All available parser executions passed."
+          )
           PY
 
       - name: Upload audit evidence even on failure
