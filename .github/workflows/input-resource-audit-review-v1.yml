@@ -11,6 +11,8 @@ on:
       - "analysis/load_real_datasets.py"
       - "scripts/prepare_canonical_inputs.py"
       - "requirements-lock.txt"
+      - "docs/INPUT_RESOURCE_AUDIT_EXECUTION_REVIEW_20261206_V4.md"
+      - "docs/INPUT_RESOURCE_AUDIT_EXECUTION_POLICY_V4.md"
 
 permissions:
   contents: read
