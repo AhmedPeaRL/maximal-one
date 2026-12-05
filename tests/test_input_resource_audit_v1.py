@@ -16,6 +16,7 @@ from scripts.input_resource_audit_v1 import (
     date_diagnostics,
     numeric_classification,
     worker,
+    run_child,
 )
 
 
@@ -61,7 +62,14 @@ class InputResourceAuditTests(unittest.TestCase):
             result["duplicate_timestamps"],
             0,
         )
-        self.assertTrue(result["cadence_regular"])
+        # Monthly intervals do not have equal elapsed seconds.
+        # The function measures elapsed-time regularity, not
+        # calendar-period regularity.
+        self.assertFalse(result["cadence_regular"])
+        self.assertEqual(
+            result["cadence_seconds_median"],
+            2678400.0,
+        )
 
     def test_datetime_series_duplicate_and_cadence(self):
         values = pd.Series(pd.to_datetime([
@@ -185,7 +193,39 @@ class InputResourceAuditTests(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             self.assertEqual(result["status"], "SYSTEM_EXIT")
             self.assertEqual(result["mode"], "load_sunspots")
-          
+
+    def test_run_child_imports_project_modules_and_captures_system_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "short.csv"
+            path.write_text(
+                "1900;1;1900.0;10\n",
+                encoding="utf-8",
+            )
+
+            script_path = (
+                Path(__file__).resolve().parents[1]
+                / "scripts"
+                / "input_resource_audit_v1.py"
+            )
+
+            result = run_child(
+                script_path,
+                "load_sunspots",
+                path,
+                timeout_seconds=30,
+            )
+
+            self.assertFalse(result["timed_out"])
+            self.assertIsNotNone(result["stdout_json"])
+            self.assertEqual(
+                result["stdout_json"]["status"],
+                "SYSTEM_EXIT",
+            )
+            self.assertEqual(
+                result["stdout_json"]["mode"],
+                "load_sunspots",
+            )
+            
     def test_real_canonical_parser_raises_system_exit_for_short_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "short.csv"
