@@ -720,10 +720,7 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         "changed_input_files": changed_inputs,
         "csv_structure": structural,
         "load_series_runs": parser_runs,
-        "audit_failures": collect_audit_failures({
-            **report,
-            "load_sunspots_run": canonical_run,
-        }),
+        "load_sunspots_run": canonical_run,
         "workspace_files_created": sorted(
             after_workspace - before_workspace
         ),
@@ -750,6 +747,10 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         "promotion_authority": False,
         "authority": "NONE",
     }
+    "audit_failures": collect_audit_failures({
+            **report,
+            "load_sunspots_run": canonical_run,
+    }),
 
     report_path = output_dir / "input_resource_audit_v1.json"
     report_path.write_text(
