@@ -1,13 +1,16 @@
 import csv
 import tempfile
 import unittest
-from pathlib import Path
-
-import numpy as np
-import pandas as pd
 import contextlib
 import io
 import json
+
+import numpy as np
+import pandas as pd
+import scripts.input_resource_audit_v1 as audit_module
+
+from unittest.mock import patch
+from pathlib import Path
 
 from analysis.load_real_datasets import load_series
 from scripts.prepare_canonical_inputs import load_sunspots
@@ -23,6 +26,139 @@ from scripts.input_resource_audit_v1 import (
 
 class InputResourceAuditTests(unittest.TestCase):
 
+    def test_run_audit_writes_report_and_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            for relative in (
+                set(audit_module.DATASETS.values())
+                - {audit_module.EXTENDED_DATASET}
+            ):
+                path = root / relative
+                path.parent.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+                path.write_text(
+                    "placeholder\n",
+                    encoding="utf-8",
+                )
+
+            source_code_relatives = [
+                "scripts/input_resource_audit_v1.py",
+                "tests/test_input_resource_audit_v1.py",
+                "analysis/load_real_datasets.py",
+                "scripts/prepare_canonical_inputs.py",
+                ".github/workflows/input-resource-audit-review-v1.yml",
+            ]
+
+            for relative in source_code_relatives:
+                path = root / relative
+                path.parent.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+                path.write_text(
+                    "source placeholder\n",
+                    encoding="utf-8",
+                )
+
+            output_dir = (
+                root
+                / "artifacts"
+                / "input-resource-audit"
+            )
+
+            successful_worker = {
+                "timed_out": False,
+                "process_return_code": 0,
+                "stdout_json": {
+                    "status": "OK",
+                },
+            }
+
+            with (
+                patch.object(
+                    audit_module,
+                    "csv_structure",
+                    return_value={
+                        "status": "SCANNED",
+                        "path": "stub.csv",
+                        "malformed_width_records": 0,
+                    },
+                ),
+                patch.object(
+                    audit_module,
+                    "run_child",
+                    return_value=successful_worker,
+                ),
+                patch.object(
+                    audit_module,
+                    "workspace_files",
+                    side_effect=[set(), set()],
+                ),
+            ):
+                report = audit_module.run_audit(
+                    root,
+                    output_dir,
+                )
+
+            report_path = (
+                output_dir
+                / "input_resource_audit_v1.json"
+            )
+
+            manifest_path = (
+                output_dir
+                / "sha256_manifest.json"
+            )
+
+            self.assertTrue(report_path.is_file())
+            self.assertTrue(manifest_path.is_file())
+
+            self.assertEqual(
+                report["audit_failures"],
+                [],
+            )
+
+            saved_report = json.loads(
+                report_path.read_text(
+                    encoding="utf-8"
+                )
+            )
+
+            manifest = json.loads(
+                manifest_path.read_text(
+                    encoding="utf-8"
+                )
+            )
+
+            self.assertEqual(
+                saved_report["audit_failures"],
+                [],
+            )
+
+            self.assertEqual(
+                manifest["report_size_bytes"],
+                report_path.stat().st_size,
+            )
+
+            self.assertTrue(
+                manifest[
+                    "source_code_fingerprints_unchanged"
+                ]
+            )
+
+            self.assertIn(
+                "source_code_fingerprints_before",
+                manifest,
+            )
+
+            self.assertIn(
+                "source_code_fingerprints_after",
+                manifest,
+            )
+            
     def test_numeric_classification_separates_invalid_and_infinite(self):
         result = numeric_classification([
             "1.0",
