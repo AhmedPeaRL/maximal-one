@@ -17,6 +17,7 @@ from scripts.input_resource_audit_v1 import (
     numeric_classification,
     worker,
     run_child,
+    collect_audit_failures,
 )
 
 
@@ -225,7 +226,72 @@ class InputResourceAuditTests(unittest.TestCase):
                 result["stdout_json"]["mode"],
                 "load_sunspots",
             )
-            
+
+    def test_csv_scan_skips_temperature_metadata_preamble(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "temperature_global.csv"
+
+            path.write_text(
+                "Land-Ocean: Global Means\n"
+                "Year,Jan,Feb,J-D\n"
+                "1880,-.19,-.25,-.18\n"
+                "1881,-.20,-.16,-.09\n",
+                encoding="utf-8",
+            )
+
+            result = csv_structure(
+                path,
+               skip_initial_lines=1,
+            )
+
+            self.assertEqual(result["status"], "SCANNED")
+            self.assertEqual(result["expected_width"], 4)
+            self.assertEqual(result["malformed_width_records"], 0)
+            self.assertEqual(result["skipped_initial_lines"], 1)
+            self.assertEqual(result["physical_lines"], 4)
+
+    def test_audit_failure_collector_rejects_worker_errors(self):
+        report = {
+            "load_series_runs": [
+                {
+                    "dataset": "extended",
+                    "status": "MISSING_SOURCE",
+                },
+                {
+                    "dataset": "co2",
+                    "status": "ERROR",
+                    "measurement": {
+                        "timed_out": False,
+                        "process_return_code": 0,
+                        "stdout_json": {
+                            "status": "ERROR",
+                        },
+                    },
+                },
+            ],
+            "load_sunspots_run": {
+                "status": "OK",
+                "timed_out": False,
+                "process_return_code": 0,
+                "stdout_json": {
+                    "status": "OK",
+                },
+            },
+            "changed_input_files": [],
+            "changed_source_code_files": [],
+            "csv_structure": [],
+        }
+
+        failures = collect_audit_failures(report)
+
+        self.assertTrue(
+            any("co2" in item for item in failures)
+        )
+
+        self.assertFalse(
+            any("extended" in item for item in failures)
+        )
+        
     def test_real_canonical_parser_raises_system_exit_for_short_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "short.csv"
