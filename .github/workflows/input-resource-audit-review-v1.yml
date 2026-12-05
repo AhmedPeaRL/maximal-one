@@ -1,0 +1,128 @@
+name: Input Resource Audit - Review Only
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "scripts/input_resource_audit_v1.py"
+      - "tests/test_input_resource_audit_v1.py"
+      - ".github/workflows/input-resource-audit-review-v1.yml"
+      - "analysis/load_real_datasets.py"
+      - "scripts/prepare_canonical_inputs.py"
+      - "requirements-lock.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  input-resource-audit:
+    name: Exact Review Commit Input Audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify branch and exact commit
+        shell: bash
+        env:
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$GITHUB_SHA" = "$TARGET_SHA"
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.15"
+
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m pip install \
+            --disable-pip-version-check \
+            --require-hashes \
+            -r requirements-lock.txt
+
+      - name: Compile audit implementation and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m py_compile \
+            scripts/input_resource_audit_v1.py \
+            tests/test_input_resource_audit_v1.py
+
+      - name: Run isolated audit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts/input-resource-audit-tests
+
+          python -m unittest discover \
+            -s tests \
+            -p 'test_input_resource_audit_v1.py' \
+            -v \
+            2>&1 | tee \
+              artifacts/input-resource-audit-tests/tests.log
+
+      - name: Run read-only parser resource audit
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python scripts/input_resource_audit_v1.py \
+            --root . \
+            --output-dir artifacts/input-resource-audit
+
+      - name: Verify source files remained unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = Path(
+              "artifacts/input-resource-audit/"
+              "input_resource_audit_v1.json"
+          )
+
+          data = json.loads(report.read_text(encoding="utf-8"))
+
+          if data["changed_input_files"]:
+              raise SystemExit(
+                  "Input source files changed during the audit"
+              )
+
+          print("Input source fingerprints remained unchanged.")
+          PY
+
+      - name: Upload audit evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: input-resource-audit-review-${{ github.run_id }}
+          path: |
+            artifacts/input-resource-audit/
+            artifacts/input-resource-audit-tests/
+          if-no-files-found: warn
+          retention-days: 90
