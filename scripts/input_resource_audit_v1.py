@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import argparse
 import csv
 import hashlib
@@ -8,11 +10,10 @@ import os
 import subprocess
 import sys
 import time
-from pathlib import Path
+import psutil
 
 import numpy as np
 import pandas as pd
-import psutil
 
 
 SCHEMA = "HCM_INPUT_RESOURCE_AUDIT_V1"
@@ -746,11 +747,9 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         "confirmatory_authority": False,
         "promotion_authority": False,
         "authority": "NONE",
-        "audit_failures": collect_audit_failures({
-            **report,
-            "load_sunspots_run": canonical_run,
-        }),
     }
+
+    report["audit_failures"] = collect_audit_failures(report)
 
     report_path = output_dir / "input_resource_audit_v1.json"
     report_path.write_text(
@@ -763,11 +762,20 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         "report": report_path.name,
         "report_sha256": sha256_file(report_path),
         "report_size_bytes": report_path.stat().st_size,
+
+        "source_fingerprints_before": before,
+        "source_fingerprints_after": after,
+
+        "source_code_fingerprints_before": code_before,
+        "source_code_fingerprints_after": code_after,
+
         "source_code_fingerprints_unchanged": (
             not changed_source_code_files
         ),
         "changed_source_code_files": changed_source_code_files,
+
         "source_fingerprints_unchanged": not changed_inputs,
+        "changed_input_files": changed_inputs,
     }
 
     (output_dir / "sha256_manifest.json").write_text(
