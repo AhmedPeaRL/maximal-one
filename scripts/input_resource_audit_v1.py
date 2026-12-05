@@ -243,6 +243,7 @@ def worker(mode: str, input_path: str) -> int:
             "mode": mode,
             "input_path": input_path,
             "output_count": int(array.size),
+            "output_size_bytes": int(array.nbytes),
             "all_finite": bool(np.all(np.isfinite(array))),
             "mean": float(np.mean(array)) if array.size else None,
             "standard_deviation": (
@@ -278,12 +279,15 @@ def run_child(
     input_path: Path,
     timeout_seconds: int,
 ) -> dict:
+    repo_root = script_path.resolve().parents[1]
+
     command = [
         sys.executable,
-        str(script_path),
+        "-m",
+        "scripts.input_resource_audit_v1",
         "--worker",
         mode,
-        str(input_path),
+        str(input_path.resolve()),
     ]
 
     started = time.perf_counter()
@@ -292,6 +296,7 @@ def run_child(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        cwd=repo_root,
     )
 
     peak_rss = 0
@@ -441,18 +446,25 @@ def run_audit(root: Path, output_dir: Path) -> dict:
             })
             continue
 
+        measurement = run_child(
+            Path(__file__).resolve(),
+            "load_series",
+            path,
+            timeout_seconds=300,
+        )
+
+        worker_result = measurement.get("stdout_json") or {}
+
         parser_runs.append({
             "dataset": name,
-            "status": "MEASURED",
-            "path": relative,
-            "measurement": run_child(
-                Path(__file__).resolve(),
-                "load_series",
-                path,
-                timeout_seconds=300,
+            "status": worker_result.get(
+                "status",
+                "NO_STRUCTURED_RESULT",
             ),
+            "path": relative,
+            "measurement": measurement,
         })
-
+        
     base_path = root / BASE_DATASET
 
     if base_path.is_file():
@@ -492,6 +504,27 @@ def run_audit(root: Path, output_dir: Path) -> dict:
                 "load_sunspots() only; main() was not called"
             ),
         },
+        "execution_identity": {
+            "commit_sha": os.environ.get("GITHUB_SHA"),
+            "git_ref": os.environ.get("GITHUB_REF"),
+            "python_version": sys.version,
+            "audit_schema": SCHEMA,
+        },
+        "runner_resources": {
+            "logical_cpu_count": os.cpu_count(),
+            "physical_memory_total_bytes": (
+                psutil.virtual_memory().total
+            ),
+            "available_memory_at_start_bytes": (
+                psutil.virtual_memory().available
+            ),
+            "filesystem_total_bytes": (
+                psutil.disk_usage(str(root)).total
+            ),
+            "filesystem_free_bytes": (
+                psutil.disk_usage(str(root)).free
+            ),
+        },
         "source_fingerprints_before": before,
         "source_fingerprints_after": after,
         "changed_input_files": changed_inputs,
@@ -504,6 +537,14 @@ def run_audit(root: Path, output_dir: Path) -> dict:
         "workspace_files_removed": sorted(
             before_workspace - after_workspace
         ),
+        "timestamp_diagnostics": {
+            "status": "NOT_EXPOSED_BY_PRODUCTION_PARSER_API",
+            "note": (
+                "The production parsers return normalized numeric "
+                "arrays and do not expose source timestamps. "
+                "No cadence is inferred from row order."
+            ),
+        },
         "limitations": [
             "This is a static input and parser-resource audit, not a scientific analysis.",
             "RSS and CPU are sampled; very short peaks may be missed.",
