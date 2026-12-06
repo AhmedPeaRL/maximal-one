@@ -83,10 +83,10 @@
     <span id="field-state">present</span>
   </div>
 
-  <div class="state">System under continuous falsification pressure.</div>
+  <div class="state">Static snapshot; no continuous execution.</div>
 
   <textarea id="witness-input" placeholder="Enter any signal… (text, data, idea)" autocomplete="off"></textarea>
-  <button id="witness-submit">Submit to Field</button>
+  <button id="witness-submit">Run Local-Only Computation</button>
 
   <div style="margin-top:10px; font-size:12px; opacity:0.6;">
     This system tests whether hidden structure (α) persists under deterministic conditions.
@@ -144,565 +144,159 @@
   <div id="irreducible-truth" style="margin-top:30px; opacity:0.9;"></div>
   <div id="time-anchor" style="margin-top:30px; opacity:0.7;"></div>
 
-  <script type="module">
-  import { bindIrreducibleReality } from './core/irreducible_anchor.js';
-  import { resolveState } from './core/state_resolver.js';
-  import { unifiedField } from './core/unified_field.js';
-  import { persistWitness } from './core/witness_persistence.js';
-  import { buildWitnessEnvelope } from './core/witness_integrity.js';
-  import { loadLiveWitness } from './core/live_witness_panel.js';
-  import { bindPresence } from './core/presence_binding.js';
-  import { sendWitnessToSystem } from './core/live_causal_bridge.js';
-  import { externalWitnessAnchor } from './core/external_witness_anchor.js';
-  import { decisionEngine } from './core/decision_engine.js';
-  import { autonomousOrchestrator } from './core/autonomous_orchestrator.js';
-  import { selfCorrectionLoop } from './core/self_correction_loop.js';
-  import { irreversibleDecisionEngine } from './core/irreversible_decision.js';
-  import { appendProof } from './core/proof_chain_writer.js';
+<script type="module">
+import { bindIrreducibleReality } from "./core/irreducible_anchor.js";
+import { unifiedField } from "./core/unified_field.js";
+import { buildWitnessEnvelope } from "./core/witness_integrity.js";
+import { decisionEngine } from "./core/decision_engine.js";
+import { selfCorrectionLoop } from "./core/self_correction_loop.js";
+import { externalWitnessAnchor } from "./core/external_witness_anchor.js";
+import { systemSpine } from "./core/system_spine.js";
+import { loadStateSnapshot } from "./core/live_stream.js";
+import { applyUiSafetyGuard } from "./core/ui_safety_guard.js";
 
-  const input = document.getElementById("witness-input");
-  const submit = document.getElementById("witness-submit");
-  const state = document.getElementById("state");
-  const eventBox = document.getElementById("event");
-    
-  async function refreshState() {
-    try {
-      const res = await fetch('./data/live_field_state.json');
-      const d = await res.json();
-      const adaptive = await fetch('./data/adaptive_state.json');
-      const a = await adaptive.json();
+const input = document.getElementById("witness-input");
+const submit = document.getElementById("witness-submit");
+const state = document.getElementById("state");
+const eventBox = document.getElementById("event");
 
-      document.getElementById("state").innerText += 
-        " | adaptive:" + JSON.stringify(a.weights);
-      
-      document.getElementById("field-state").innerText =
-        d.global_state;
+applyUiSafetyGuard();
 
-      state.innerText =
-        (d.scientific_signal?.confidence ?? 0) > 0.7
-          ? "coherent"
-          : "under verification";
-      
-    } catch {}
+async function getJson(path) {
+  const response = await fetch(path, { cache: "no-store" });
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${path}`);
   }
 
-  import { loadRealitySnapshot } from './core/reality_bridge.js';
+  return response.json();
+}
 
-  async function refreshWitnessPanel() {
-    const panel = document.getElementById("witness-panel");
+async function getText(path) {
+  const response = await fetch(path, { cache: "no-store" });
 
-    if (!panel) return;
-
-    try {
-      const d = await bindPresence();
-
-      if (d.error) {
-        panel.innerText = "Signal failure";
-        return;
-      }
-
-      panel.innerText =
-        `α: ${d.alpha ?? "—"} | σ: ${d.sigma ?? "—"}\n` +
-        `DECISION: ${d.decision}\n` +
-        `LAYER: ${d.layer} | FIELD: ${d.field}\n` +
-        `t: ${new Date(d.timestamp).toLocaleTimeString()}`;
-
-    } catch {
-      panel.innerText = "No signal";
-    }
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${path}`);
   }
 
-  async function loadScientificClaim() {
-    try {
-      const res = await fetch('./core-scientific/minimal_claim.json');
-      const claim = await res.json();
+  return response.text();
+}
 
-      const el = document.getElementById("scientific-claim");
+async function loadStaticPanels() {
+  const claim = document.getElementById("scientific-claim");
+  const report = document.getElementById("scientific-report");
+  const market = document.getElementById("market-interface");
+  const falsification = document.getElementById("external-challenges");
 
-      el.innerText =
-        "SCIENTIFIC CLAIM (TESTED, NOT ASSUMED):\n" + claim.statement + "\n\n" +
-        "\n\nOUTPUT:\n" +
-        "alpha (α), sigma (σ), decision" +
-        "NULL:\n" + claim.null_hypothesis + "\n\n" +
-        "CRITERIA:\n" +
-        "p < " + claim.test_protocol.criteria.p_value_threshold +
-        " | effect > " + claim.test_protocol.criteria.effect_size_min;
+  const results = await Promise.allSettled([
+    getJson("./core-scientific/minimal_claim.json"),
+    getText("./public/scientific_report.md"),
+    getJson("./public/market_interface.json"),
+    getJson("./public/falsification_entry.json")
+  ]);
 
-    } catch {
-      document.getElementById("scientific-claim").innerText = "No claim loaded.";
-    }
+  if (results[0].status === "fulfilled") {
+    claim.innerText =
+      "SCIENTIFIC CLAIM — UNDER INVESTIGATION\n\n" +
+      results[0].value.statement +
+      "\n\nNULL:\n" +
+      results[0].value.null_hypothesis;
+  } else {
+    claim.innerText = "Scientific claim unavailable.";
   }
 
-  async function syncReality() {
-    try {
-      const res = await fetch("/api/reality-sync");
-      const d = await res.json();
-
-      if (!d.ok) return;
-
-      const eventBox = document.getElementById("event");
-
-      eventBox.innerText =
-        "REALITY SYNC:\n" +
-        JSON.stringify(d.state, null, 2);
-
-    } catch {}
+  if (results[1].status === "fulfilled") {
+    report.innerText = results[1].value;
+  } else {
+    report.innerText = "Scientific report unavailable.";
   }
 
-  async function loadTruth() {
-    try {
-      const res = await fetch('./public/live_truth.json');
-      const t = await res.json();
-
-      const el = document.getElementById("event");
-
-      el.innerText =
-        "EXTERNAL TRUTH SURFACE:\n";
-          const collisionRes = await fetch('./artifacts/external_collision.json');
-          const collision = await collisionRes.json();
-
-        el.innerText +=
-          "\n\nCOLLISION RESULT:\n" +
-          JSON.stringify(collision, null, 2);
-
-    } catch {
-      console.log("No truth surface");
-    }
+  if (results[2].status === "fulfilled") {
+    market.innerText =
+      "MARKET LAYER — ARCHIVED / DISABLED\n\n" +
+      JSON.stringify(results[2].value, null, 2);
+  } else {
+    market.innerText = "Market layer unavailable and disabled.";
   }
 
-  async function loadScientificReport() {
-    try {
-      const res = await fetch('./public/scientific_report.md');
-      const text = await res.text();
-      
-      document.getElementById("scientific-report").innerText = text;
-    } catch {
-      document.getElementById("scientific-report").innerText = "No report loaded.";
-    }
+  if (results[3].status === "fulfilled") {
+    falsification.innerText =
+      "FALSIFICATION ENTRY\n\n" +
+      JSON.stringify(results[3].value, null, 2);
+  } else {
+    falsification.innerText = "Falsification entry unavailable.";
   }
+}
 
-  async function loadCausalFeedback() {
-    try {
-      const res = await fetch('./data/causal_feedback.json');
-      const f = await res.json();
-  
-      const panel = document.getElementById("witness-panel");
+void loadStaticPanels();
 
-      panel.innerText +=
-        "\n\nFEEDBACK:\n" +
-        `action: ${f.action}\n` +
-        `confidence: ${f.confidence}\n` +
-        `drift: ${f.drift}`;
+state.innerText = "Loading static snapshot...";
 
-    } catch {}
-  }
+loadStateSnapshot(
+  async snapshot => {
+    const signal = snapshot?.scientific_signal ?? {};
 
-  async function verifyTruth() {
-    try {
-      const res = await fetch("/api/verify-truth");
-      const v = await res.json();
+    const currentState =
+      snapshot?.global_state ??
+      snapshot?.decision?.global ??
+      snapshot?.system_state ??
+      "unknown";
 
-      const panel = document.getElementById("witness-panel");
+    document.getElementById("field-state").innerText =
+      currentState;
 
-      panel.innerText +=
-        "\n\nVERIFICATION:\n" +
-        `integrity: ${v.integrity}\n` +
-        `decision: ${v.decision}\n` +
-        `confidence: ${v.confidence}`;
+    const confidence = signal.confidence;
 
-    } catch {}
-  }
-
-  async function loadExtractedSignal() {
-    try {
-      const res = await fetch('./public/extracted_signal.json');
-      const s = await res.json();
-      
-      document.getElementById("market-signal").innerText =
-        "EXTRACTED SIGNAL:\n" +
-        JSON.stringify(s, null, 2);
-
-    } catch {
-      document.getElementById("market-signal").innerText = "No signal extracted.";
-    }
-  }
-
-  async function loadTimeAnchor() {
-    try {
-      const res = await fetch('./public/external_time_anchor.json');
-      const t = await res.json();
-
-      document.getElementById("time-anchor").innerText =
-        "EXTERNAL TIME ANCHOR:\n" +
-        JSON.stringify(t, null, 2);
-    } catch {
-      document.getElementById("time-anchor").innerText = "No anchor.";
-    }
-  }
-
-  async function loadChallenges() {
-    try {
-      const res = await fetch('./data/external_challenges.json');
-      const c = await res.json();
-      
-      document.getElementById("external-challenges").innerText =
-        "EXTERNAL CHALLENGES:\n" +
-        JSON.stringify(c, null, 2);
-
-    } catch {
-      document.getElementById("external-challenges").innerText =
-        "No challenges yet.";
-    }
-  }
-
-  async function loadPressure() {
-    try {
-      const res = await fetch('./data/live_field_state.json');
-      document.getElementById("pressure-log").innerText =
-        "Pressure export active (check repo data folder)";
-    } catch {
-      document.getElementById("pressure-log").innerText =
-        "No pressure signal.";
-    }
-  }
-
-  async function loadPredictionAnchor() {
-    try {
-      const res = await fetch('./public/prediction_anchor.json');
-      const p = await res.json();
-
-      const el = document.getElementById("prediction-anchor");
-
-      el.innerText =
-        "IRREVERSIBLE PREDICTION:\n" +
-        JSON.stringify(p, null, 2);
-
-    } catch {
-      document.getElementById("prediction-anchor").innerText =
-      "No prediction anchored.";
-    }
-  }
-
-  async function loadIrreducibleTruth() {
-    try {
-      const res = await fetch('./public/irreducible_truth.json');
-      const t = await res.json();
-
-      document.getElementById("irreducible-truth").innerText =
-        "IRREDUCIBLE TRUTH:\n" +
-        JSON.stringify(t, null, 2);
-
-    } catch {
-      document.getElementById("irreducible-truth").innerText =
-        "No irreducible truth yet.";
-    }
-  }
-
-  async function loadMarketInterface() {
-    try {
-      const res = await fetch('./public/market_interface.json');
-      const m = await res.json();
-
-      document.getElementById("market-interface").innerText =
-        "MARKET INTERFACE:\n" +
-        JSON.stringify(m, null, 2);
-
-    } catch {
-      document.getElementById("market-interface").innerText =
-        "No market interface.";
-    }
-  }
-
-  async function loadMarketDecision() {
-    try {
-      const res = await fetch('./public/market_decision.json');
-      const d = await res.json();
-
-      document.getElementById("market-interface").innerText +=
-        "\n\nMARKET DECISION:\n" +
-        JSON.stringify(d, null, 2);
-
-    } catch {
-      console.log("No market decision yet");
-    }
-  }
-
-  async function loadMarketReady() {
-    try {
-      const res = await fetch('./public/market_ready_signal.json');
-      const m = await res.json();
-
-      document.getElementById("market-interface").innerText +=
-        "\n\nMARKET READY:\n" +
-        JSON.stringify(m, null, 2);
-
-    } catch {}
-  }
-
-  async function loadVerificationBundle() {
-    try {
-      const res = await fetch('./public/verification_bundle.json');
-      const data = await res.json();
-
-      document.getElementById("scientific-claim").innerText +=
-        "\n\nVERIFICATION BUNDLE:\n" +
-        JSON.stringify(data, null, 2);
-
-    } catch {
-      console.log("No verification bundle");
-    }
-  }
-
-  async function loadFalsificationEntry() {
-    try {
-      const res = await fetch('./public/falsification_entry.json');
-      const f = await res.json();
-
-      document.getElementById("scientific-claim").innerText =
-        "ENTRY POINT:\n" +
-        JSON.stringify(f, null, 2);
-    } catch {}
-  }
-    
-  import { liveStream } from './core/live_stream.js';
-  import { applyCausalFeedback } from './core/causal_feedback.js';
-
-  liveStream(async (d) => {
-    await appendProof({
-    timestamp: Date.now(),
-    decision: d.scientific_signal,
-    state: d.global_state
-    });
-    refreshState();
-    refreshWitnessPanel();
-    loadScientificClaim();
-    syncReality();
-    loadScientificReport();
-    loadCausalFeedback();
-    verifyTruth();
-    loadExtractedSignal();
-    loadTimeAnchor();
-    loadChallenges();
-    loadPressure();
-    loadPredictionAnchor();
-    loadIrreducibleTruth();
-    loadMarketInterface();
-    loadVerificationBundle();
-    loadFalsificationEntry();
-
-    autonomousOrchestrator().then(d => {
-      const el = document.getElementById("market-interface");
-
-      el.innerText +=
-        "\n\nAUTONOMOUS DECISION:\n" +
-        JSON.stringify(d, null, 2);
-    });
-
-    try {
-      const res = await fetch('./public/live_truth.json');
-      const truth = await res.json();
-
-      applyCausalFeedback(truth);
-    } catch {}
-
-    loadTruth();
-    
-    document.getElementById("field-state").innerText = d.global_state;
     state.innerText =
-      (d.scientific_signal?.confidence ?? 0) > 0.7
-        ? "coherent"
-        : "under verification";
+      Number.isFinite(confidence) && confidence > 0.7
+        ? "snapshot: coherent"
+        : "snapshot: under verification";
 
-    const correction = await selfCorrectionLoop(d.scientific_signal);
-
-    document.getElementById("event").innerText +=
-      "\n\nSELF CORRECTION:\n" +
-      JSON.stringify(correction, null, 2);
-
-    const irreversible = irreversibleDecisionEngine(d.scientific_signal);
-
-    document.getElementById("event").innerText +=
-      "\n\nIRREVERSIBLE DECISION:\n" +
-      JSON.stringify(irreversible, null, 2);
-    
-  });
-
-  import { systemSpine } from './core/system_spine.js';
-
-  submit.addEventListener("click", async () => {
-    const value = input.value.trim();
-    if (!value) return;
-    
-    state.innerText = "processing";
-
-    try {
-      const result = await systemSpine(value, {
-        bindReality: bindIrreducibleReality,
-        unifiedField,
-        buildEnvelope: buildWitnessEnvelope,
-        decisionEngine,
-        externalAnchor: externalWitnessAnchor,
-        selfCorrect: selfCorrectionLoop
-      });
-
-      eventBox.innerText =
-        "SYSTEM SPINE OUTPUT:\n" +
-        JSON.stringify(result, null, 2);
-
-      // dispatch to backend
-      const bridge = await fetch("/api/dispatch", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(result)
-      });
-
-      const r = await bridge.json();
-
-      state.innerText = r.ok ? "propagated" : "partial";
-
-    } catch (e) {
-      state.innerText = "error";
-      eventBox.innerText = e.message;
+    eventBox.innerText =
+      "STATIC SNAPSHOT LOADED\n\n" +
+      JSON.stringify(snapshot, null, 2) +
+      "\n\nNo external dispatch or persistent mutation was attempted.";
+  },
+  {
+    url: "./public/live_truth.json",
+    maxRetries: 2,
+    retryDelayMs: 500,
+    onError: error => {
+      state.innerText = "Snapshot unavailable";
+      eventBox.innerText = String(error);
     }
+  }
+);
 
-    setTimeout(() => {
-      state.innerText = "present";
-    }, 2000);
-  });
+submit.addEventListener("click", async () => {
+  const value = input.value.trim();
 
-  const reproduceBtn = document.getElementById("reproduce");
-  
-  reproduceBtn.addEventListener("click", async () => {
-    try {
-      const res = await fetch("/api/reproduce", {
-        method: "POST"
-      });
+  if (!value) return;
 
-      const r = await res.json();
+  state.innerText = "local-only processing";
 
-      if (r.ok) {
-        document.getElementById("event").innerText =
-          "External reproduction triggered.";
-      } else {
-        document.getElementById("event").innerText =
-          "Reproduction failed.";
-      }
-    } catch {
-      
-      document.getElementById("event").innerText =
-        "Error triggering reproduction.";
-    }
-  });
-
-  const challengeInput = document.getElementById("challenge-input");
-  const challengeBtn = document.getElementById("challenge-submit");
-
-  challengeBtn.addEventListener("click", async () => {
-    const value = challengeInput.value.trim();
-    if (!value) return;
-
-    try {
-      const res = await fetch("/api/challenge", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ challenge: value })
-      });
-
-      const r = await res.json();
-
-      if (r.ok) {
-        document.getElementById("event").innerText =
-          "Challenge submitted:\n" + r.challenge_id;
-      } else {
-        document.getElementById("event").innerText =
-          "Challenge rejected.";
-      }
-
-    } catch {
-      document.getElementById("event").innerText =
-        "Challenge error.";
-    }
-  });
-
-  const pubBtn = document.getElementById("public-reproduce");
-
-  pubBtn.addEventListener("click", async () => {
-    const input = document.getElementById("witness-input").value;
-
-    const res = await fetch("/api/public-reproduce", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ input })
+  try {
+    const result = await systemSpine(value, {
+      bindReality: bindIrreducibleReality,
+      unifiedField,
+      buildEnvelope: buildWitnessEnvelope,
+      decisionEngine,
+      externalAnchor: externalWitnessAnchor,
+      selfCorrect: selfCorrectionLoop
     });
 
-    const r = await res.json();
+    eventBox.innerText =
+      "LOCAL-ONLY SYSTEM SPINE OUTPUT\n\n" +
+      JSON.stringify(result, null, 2) +
+      "\n\nNo backend dispatch was attempted.";
 
-    document.getElementById("event").innerText =
-      "PUBLIC REPRODUCTION:\n" +
-      JSON.stringify(r, null, 2);
-  });
+    state.innerText = "local-only result";
 
-  document.getElementById("verify-public").addEventListener("click", async () => {
-    const res = await fetch("/api/public_verify");
-    const v = await res.json();
-
-    document.getElementById("event").innerText =
-      "PUBLIC VERIFICATION:\n" +
-      JSON.stringify(v, null, 2);
-  });
-
-  const collisionBtn = document.getElementById("collision");
-
-  collisionBtn.addEventListener("click", async () => {
-    try {
-      const res = await fetch("/api/collision", {
-        method: "POST"
-      });
-
-      const r = await res.json();
-
-      document.getElementById("event").innerText =
-        "COLLISION RESULT:\n" +
-        JSON.stringify(r, null, 2);
-
-    } catch {
-      document.getElementById("event").innerText =
-        "Collision failed.";
-    }
-  });
-
-  const attackBtn = document.getElementById("attack");
-
-  attackBtn.addEventListener("click", async () => {
-    try {
-      const input = document.getElementById("witness-input").value;
-
-      const res = await fetch("/api/external-attack", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ input })
-      });
-
-      const r = await res.json();
-
-      document.getElementById("event").innerText =
-        "ATTACK RESULT:\n" +
-        JSON.stringify(r, null, 2);
-
-    } catch {
-      document.getElementById("event").innerText =
-        "Attack failed.";
-    }
-  });
-
+  } catch (error) {
+    state.innerText = "local computation failed";
+    eventBox.innerText = String(error?.stack ?? error);
+  }
+});
 </script>
   
   <div id="witness-panel" style="margin-top:20px; opacity:0.7;">
