@@ -1,22 +1,32 @@
-import crypto from "crypto";
-
-export function buildWitnessEnvelope(input) {
-  const timestamp = new Date().toISOString();
-
+export async function buildWitnessEnvelope(input) {
   const payload = {
     input,
-    timestamp
+    timestamp: new Date().toISOString()
   };
 
-  const serialized = JSON.stringify(payload);
+  const subtle = globalThis.crypto?.subtle;
 
-  const hash = crypto
-    .createHash("sha256")
-    .update(serialized)
-    .digest("hex");
+  if (!subtle) {
+    throw new Error(
+      "Web Crypto unavailable; witness envelope was not hashed"
+    );
+  }
+
+  const bytes = new TextEncoder().encode(
+    JSON.stringify(payload)
+  );
+
+  const digest = await subtle.digest("SHA-256", bytes);
+
+  const hash = Array.from(
+    new Uint8Array(digest),
+    byte => byte.toString(16).padStart(2, "0")
+  ).join("");
 
   return {
     payload,
-    hash
+    hash,
+    algorithm: "SHA-256",
+    signature_status: "UNSIGNED_HASH_ONLY"
   };
 }
