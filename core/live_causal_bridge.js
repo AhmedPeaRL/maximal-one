@@ -1,4 +1,4 @@
-export async function sendWitnessToSystem(input) {
+export async function sendWitnessToSystem() {
   try {
     const res = await fetch("https://api.github.com/repos/ahmedpearl/maximal-one/dispatches", {
       method: "POST",
@@ -23,10 +23,11 @@ export async function sendWitnessToSystem(input) {
     return { status: "sent" };
 
   } catch (e) {
-  return {
-    status: "disabled",
-    reason:
-      "Client-side dispatch is disabled; no credential or network request is used",
-    network_request_made: false
-  };
+    return {
+      status: "disabled",
+      reason:
+        "Client-side dispatch is disabled; no credential or network request is used",
+      network_request_made: false
+    };
+  }
 }
