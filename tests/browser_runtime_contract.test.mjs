@@ -1,0 +1,246 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { webcrypto } from "node:crypto";
+
+import { bindIrreducibleReality } from "../core/irreducible_anchor.js";
+import { buildWitnessEnvelope } from "../core/witness_integrity.js";
+import { externalWitnessAnchor } from "../core/external_witness_anchor.js";
+import { systemSpine } from "../core/system_spine.js";
+import { loadStateSnapshot } from "../core/live_stream.js";
+import { autonomousOrchestrator } from "../core/autonomous_orchestrator.js";
+import { appendProof } from "../core/proof_chain_writer.js";
+import { sendWitnessToSystem } from "../core/live_causal_bridge.js";
+import { applyUiSafetyGuard, DISABLED_CONTROL_IDS } from "../core/ui_safety_guard.js";
+
+if (!globalThis.crypto?.subtle) {
+  Object.defineProperty(globalThis, "crypto", {
+    value: webcrypto,
+    configurable: true
+  });
+}
+
+test("browser entry and modules contain no Node-only imports or external endpoints", () => {
+  const files = [
+    "index.html",
+    "core/irreducible_anchor.js",
+    "core/witness_integrity.js",
+    "core/external_witness_anchor.js",
+    "core/external_truth_anchor.js",
+    "core/system_spine.js",
+    "core/unified_field.js",
+    "core/state_resolver.js",
+    "core/system_binding.js",
+    "core/truth_anchor.js",
+    "core/live_stream.js",
+    "core/ui_safety_guard.js",
+    "core/decision_engine.js",
+    "core/self_correction_loop.js"
+  ];
+
+  const forbidden = /from\s+["'](?:node:)?(?:crypto|fs|fs\/promises|path)["']/;
+
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+
+    assert.doesNotMatch(source, forbidden, file);
+    assert.doesNotMatch(source, /https?:\/\//, file);
+    assert.doesNotMatch(source, /YOUR_GITHUB_TOKEN/, file);
+  }
+
+  const html = readFileSync("index.html", "utf8");
+
+  assert.doesNotMatch(html, /method\s*:\s*["']POST["']/);
+  assert.doesNotMatch(html, /requestAnimationFrame/);
+
+  const stream = readFileSync("core/live_stream.js", "utf8");
+  assert.doesNotMatch(stream, /requestAnimationFrame/);
+});
+
+test("local hash modules work without network", async () => {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async () => {
+    throw new Error("Network blocked");
+  };
+
+  try {
+    const anchor = await bindIrreducibleReality();
+    const envelope = await buildWitnessEnvelope({ sample: 1 });
+    const external = await externalWitnessAnchor({ sample: 1 });
+
+    assert.match(anchor.hash, /^[a-f0-9]{64}$/);
+    assert.match(envelope.hash, /^[a-f0-9]{64}$/);
+    assert.match(external.hash, /^[a-f0-9]{64}$/);
+
+    assert.equal(anchor.provenance.external_source, false);
+    assert.equal(external.external_verification, false);
+    assert.equal(envelope.signature_status, "UNSIGNED_HASH_ONLY");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("system spine awaits asynchronous envelope hashing", async () => {
+  const result = await systemSpine("test", {
+    bindReality: bindIrreducibleReality,
+    unifiedField: async () => ({ alpha: 1 }),
+    buildEnvelope: buildWitnessEnvelope,
+    decisionEngine: () => ({ decision: "HOLD" }),
+    externalAnchor: externalWitnessAnchor,
+    selfCorrect: async () => ({ action: "hold" })
+  });
+
+  assert.match(result.envelope.hash, /^[a-f0-9]{64}$/);
+  assert.equal(result.external.external_verification, false);
+  assert.equal(result.external_truth.external_verification, false);
+});
+
+test("snapshot loader performs one successful fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  let received = null;
+
+  globalThis.fetch = async () => {
+    calls += 1;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ decision: { global: "pending" } })
+    };
+  };
+
+  try {
+    const handle = loadStateSnapshot(
+      async data => { received = data; },
+      { maxRetries: 0 }
+    );
+
+    const result = await handle.done;
+
+    assert.equal(result.status, "loaded");
+    assert.equal(calls, 1);
+    assert.equal(received.decision.global, "pending");
+
+    handle.stop();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("snapshot retries are bounded", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  const scheduled = [];
+
+  globalThis.fetch = async () => {
+    calls += 1;
+
+    if (calls === 1) {
+      throw new Error("Temporary failure");
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true })
+    };
+  };
+
+  try {
+    const handle = loadStateSnapshot(
+      async () => {},
+      {
+        maxRetries: 1,
+        retryDelayMs: 1,
+        scheduleRetry: (fn, delay) => {
+          scheduled.push({ fn, delay });
+          return scheduled.length;
+        },
+        cancelRetry: () => {}
+      }
+    );
+
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(calls, 1);
+    assert.equal(scheduled.length, 1);
+
+    scheduled[0].fn();
+
+    const result = await handle.done;
+
+    assert.equal(result.status, "loaded");
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("disabled integrations make no network calls", async () => {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async () => {
+    throw new Error("Unexpected network request");
+  };
+
+  try {
+    assert.equal(
+      (await autonomousOrchestrator()).status,
+      "DISABLED_NO_EXTERNAL_SIDE_EFFECTS"
+    );
+
+    assert.equal((await appendProof()).disabled, true);
+
+    assert.equal(
+      (await sendWitnessToSystem()).network_request_made,
+      false
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("unsupported UI controls are disabled", () => {
+  const controls = new Map(
+    DISABLED_CONTROL_IDS.map(id => [
+      id,
+      { disabled: false, setAttribute() {} }
+    ])
+  );
+
+  const applied = applyUiSafetyGuard({
+    getElementById: id => controls.get(id) ?? null
+  });
+
+  assert.deepEqual(applied, [...DISABLED_CONTROL_IDS]);
+
+  for (const control of controls.values()) {
+    assert.equal(control.disabled, true);
+  }
+});
+
+test("writes a bounded runtime-contract artifact", () => {
+  mkdirSync("artifacts", { recursive: true });
+
+  const report = {
+    schema: "HCM_BROWSER_RUNTIME_CONTRACT_V1",
+    source_commit: process.env.GITHUB_SHA ?? "LOCAL_UNPINNED",
+    mode: "NODE_MOCKED_RUNTIME",
+    scope: [
+      "browser module compatibility checks",
+      "Web Crypto hashing",
+      "system spine async contract",
+      "snapshot retry limits",
+      "disabled integration behavior",
+      "disabled UI controls"
+    ],
+    limitation:
+      "Not a full browser engine trace or proof of absence of all dynamic behavior."
+  };
+
+  writeFileSync(
+    "artifacts/browser_runtime_contract_v1.json",
+    JSON.stringify(report, null, 2) + "\n"
+  );
+});
