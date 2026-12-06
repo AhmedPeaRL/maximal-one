@@ -13,6 +13,8 @@ on:
       - "requirements-lock.txt"
       - "docs/INPUT_RESOURCE_AUDIT_EXECUTION_REVIEW_20261206_V4.md"
       - "docs/INPUT_RESOURCE_AUDIT_EXECUTION_POLICY_V4.md"
+      - "docs/INPUT_RESOURCE_AUDIT_EXECUTION_REVIEW_20261206_V5.md"
+      - "docs/INPUT_RESOURCE_AUDIT_EXECUTION_POLICY_V5.md"
 
 permissions:
   contents: read
