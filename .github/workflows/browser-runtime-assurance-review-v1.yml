@@ -1,0 +1,79 @@
+name: Browser Runtime Assurance (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "index.html"
+      - "core/**"
+      - "tests/browser_runtime_contract.test.mjs"
+      - ".github/workflows/browser-runtime-assurance-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-runtime-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  browser-runtime-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Verify supported Node runtime
+        run: |
+          node -e '
+          const [major, minor, patch] =
+            process.versions.node.split(".").map(Number);
+
+          if (
+            major < 18 ||
+            (major === 18 &&
+              (minor < 20 || (minor === 20 && patch < 8))) ||
+            major >= 25
+          ) {
+            throw new Error("Unsupported Node version: " + process.version);
+          }
+
+          console.log(process.version);
+          '
+
+      - name: Run browser runtime contract tests
+        run: |
+          node --test tests/browser_runtime_contract.test.mjs
+
+      - name: Upload bounded runtime evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: browser-runtime-contract-${{ github.run_id }}
+          path: artifacts/browser_runtime_contract_v1.json
+          if-no-files-found: warn
+          retention-days: 90
