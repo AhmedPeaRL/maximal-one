@@ -12,6 +12,7 @@ import { autonomousOrchestrator } from "../core/autonomous_orchestrator.js";
 import { appendProof } from "../core/proof_chain_writer.js";
 import { sendWitnessToSystem } from "../core/live_causal_bridge.js";
 import { applyUiSafetyGuard, DISABLED_CONTROL_IDS } from "../core/ui_safety_guard.js";
+import { unifiedField } from "../core/unified_field.js";
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", {
@@ -81,19 +82,50 @@ test("local hash modules work without network", async () => {
   }
 });
 
-test("system spine awaits asynchronous envelope hashing", async () => {
+test("system spine uses the real unified-field input contract", async () => {
   const result = await systemSpine("test", {
     bindReality: bindIrreducibleReality,
-    unifiedField: async () => ({ alpha: 1 }),
+    unifiedField,
     buildEnvelope: buildWitnessEnvelope,
-    decisionEngine: () => ({ decision: "HOLD" }),
+    decisionEngine,
     externalAnchor: externalWitnessAnchor,
-    selfCorrect: async () => ({ action: "hold" })
+    selfCorrect: selfCorrectionLoop
   });
 
-  assert.match(result.envelope.hash, /^[a-f0-9]{64}$/);
-  assert.equal(result.external.external_verification, false);
-  assert.equal(result.external_truth.external_verification, false);
+  assert.equal(result.field.input, "test");
+
+  assert.match(
+    result.field.signature,
+    /^[a-f0-9]{64}$/
+  );
+
+  assert.equal(
+    result.field.measurement_status,
+    "NOT_COMPUTED_NO_SCIENTIFIC_ESTIMATOR"
+  );
+
+  assert.equal(result.field.alpha, null);
+  assert.equal(result.field.sigma, null);
+
+  assert.match(
+    result.envelope.hash,
+    /^[a-f0-9]{64}$/
+  );
+
+  assert.equal(
+    result.external.external_verification,
+    false
+  );
+
+  assert.equal(
+    result.external_truth.external_verification,
+    false
+  );
+
+  assert.equal(
+    result.decision.action,
+    "HOLD"
+  );
 });
 
 test("snapshot loader performs one successful fetch", async () => {
