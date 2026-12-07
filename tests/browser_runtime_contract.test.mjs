@@ -13,6 +13,8 @@ import { appendProof } from "../core/proof_chain_writer.js";
 import { sendWitnessToSystem } from "../core/live_causal_bridge.js";
 import { applyUiSafetyGuard, DISABLED_CONTROL_IDS } from "../core/ui_safety_guard.js";
 import { unifiedField } from "../core/unified_field.js";
+import { decisionEngine } from "../core/decision_engine.js";
+import { selfCorrectionLoop } from "../core/self_correction_loop.js";
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", {
