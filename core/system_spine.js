@@ -1,7 +1,36 @@
-import { anchorTruth } from './truth_anchor.js';
-import { externalTruthAnchor } from './external_truth_anchor.js';
+import { anchorTruth } from "./truth_anchor.js";
+import { externalTruthAnchor } from "./external_truth_anchor.js";
+
+const REQUIRED_MODULES = [
+  "bindReality",
+  "unifiedField",
+  "buildEnvelope",
+  "decisionEngine",
+  "externalAnchor",
+  "selfCorrect"
+];
 
 export async function systemSpine(input, modules) {
+
+  if (typeof input !== "string") {
+    throw new TypeError("INVALID_SYSTEM_INPUT");
+  }
+
+  if (!modules || typeof modules !== "object") {
+    throw new TypeError("INVALID_MODULE_CONTRACT");
+  }
+
+  const missing_modules = REQUIRED_MODULES.filter(
+    name => typeof modules[name] !== "function"
+  );
+
+  if (missing_modules.length > 0) {
+    throw new TypeError(
+      "MISSING_REQUIRED_MODULES: " +
+      missing_modules.join(",")
+    );
+  }
+
   const {
     bindReality,
     unifiedField,
@@ -11,21 +40,34 @@ export async function systemSpine(input, modules) {
     selfCorrect
   } = modules;
 
-  // 1. Reality anchor
   const reality = await bindReality();
 
-  // 2. Field computation
   const field = await unifiedField({
     input,
     reality_anchor: reality
   });
-  // 3. Enveloping
+
+  if (
+    !field ||
+    typeof field !== "object" ||
+    Array.isArray(field)
+  ) {
+    throw new TypeError("INVALID_FIELD_RESULT");
+  }
+
   const envelope = await buildEnvelope({
     ...field,
     reality_anchor: reality
   });
 
-  // 4. Decision
+  if (
+    !envelope ||
+    typeof envelope !== "object" ||
+    Array.isArray(envelope)
+  ) {
+    throw new TypeError("INVALID_ENVELOPE_RESULT");
+  }
+
   const decision = decisionEngine({
     alpha: envelope.alpha,
     sigma: envelope.sigma,
@@ -33,13 +75,10 @@ export async function systemSpine(input, modules) {
     drift: envelope.drift
   });
 
-  // 5. External anchoring
   const external = await externalAnchor(envelope);
 
-  // 6. Self correction
   const correction = await selfCorrect(envelope);
 
-  // 7. Truth anchoring
   const result = {
     reality,
     field,
@@ -50,23 +89,52 @@ export async function systemSpine(input, modules) {
     timestamp: Date.now()
   };
 
-  const truth = anchorTruth(result, JSON.stringify(result));
-  result.truth = truth;
+  result.truth = anchorTruth(
+    result,
+    JSON.stringify(result)
+  );
 
-  const externalTruth = await externalTruthAnchor(result);
-  result.external_truth = externalTruth;
+  result.external_truth = await externalTruthAnchor(result);
 
   return result;
 }
 
 export function validateMarketSignal(signal) {
-  if (!signal || signal.confidence < 0.75) {
-    return { ok: false, reason: "low confidence" };
+
+  const required = ["confidence", "drift"];
+
+  const missing_fields = required.filter(
+    key => !Number.isFinite(signal?.[key])
+  );
+
+  if (missing_fields.length > 0) {
+    return {
+      ok: false,
+      status: "INSUFFICIENT_INPUT",
+      missing_fields,
+      execution_authorized: false
+    };
+  }
+
+  if (signal.confidence < 0.75) {
+    return {
+      ok: false,
+      reason: "low confidence",
+      execution_authorized: false
+    };
   }
 
   if (Math.abs(signal.drift) > 0.5) {
-    return { ok: false, reason: "high drift" };
+    return {
+      ok: false,
+      reason: "high drift",
+      execution_authorized: false
+    };
   }
 
-  return { ok: true };
+  return {
+    ok: true,
+    status: "VALIDATION_ONLY",
+    execution_authorized: false
+  };
 }
