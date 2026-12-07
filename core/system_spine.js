@@ -11,7 +11,6 @@ const REQUIRED_MODULES = [
 ];
 
 export async function systemSpine(input, modules) {
-
   if (typeof input !== "string") {
     throw new TypeError("INVALID_SYSTEM_INPUT");
   }
@@ -68,16 +67,30 @@ export async function systemSpine(input, modules) {
     throw new TypeError("INVALID_ENVELOPE_RESULT");
   }
 
+  // The envelope contract is a wrapper containing a payload.
+  const envelopePayload = envelope.payload;
+
+  if (
+    !envelopePayload ||
+    typeof envelopePayload !== "object" ||
+    Array.isArray(envelopePayload)
+  ) {
+    throw new TypeError("INVALID_ENVELOPE_PAYLOAD");
+  }
+
+  // Decisions consume the actual payload, not wrapper metadata.
   const decision = decisionEngine({
-    alpha: envelope.alpha,
-    sigma: envelope.sigma,
-    confidence: envelope.confidence,
-    drift: envelope.drift
+    alpha: envelopePayload.alpha,
+    sigma: envelopePayload.sigma,
+    confidence: envelopePayload.confidence,
+    drift: envelopePayload.drift
   });
 
+  // Preserve the full envelope for local hash-only anchoring.
   const external = await externalAnchor(envelope);
 
-  const correction = await selfCorrect(envelope);
+  // Correction consumes the same validated payload contract.
+  const correction = await selfCorrect(envelopePayload);
 
   const result = {
     reality,
@@ -100,7 +113,6 @@ export async function systemSpine(input, modules) {
 }
 
 export function validateMarketSignal(signal) {
-
   const required = ["confidence", "drift"];
 
   const missing_fields = required.filter(
