@@ -1,4 +1,4 @@
-name: Browser Runtime Assurance (Review Only)
+name: Node Runtime Contract Assurance (Review Only)
 
 on:
   push:
@@ -8,17 +8,18 @@ on:
       - "index.html"
       - "core/**"
       - "tests/browser_runtime_contract.test.mjs"
+      - "tests/core_fail_closed_contract.test.mjs"
       - ".github/workflows/browser-runtime-assurance-review-v1.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: browser-runtime-review-${{ github.ref }}
+  group: node-runtime-contract-review-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  browser-runtime-contract:
+  node-runtime-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -48,6 +49,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
 
       - name: Verify supported Node runtime
+        shell: bash
         run: |
           node -e '
           const [major, minor, patch] =
@@ -65,15 +67,20 @@ jobs:
           console.log(process.version);
           '
 
-      - name: Run browser runtime contract tests
+      - name: Run Node-mocked runtime and core contract tests
+        shell: bash
         run: |
-          node --test tests/browser_runtime_contract.test.mjs
+          set -euo pipefail
+
+          node --test \
+            tests/browser_runtime_contract.test.mjs \
+            tests/core_fail_closed_contract.test.mjs
 
       - name: Upload bounded runtime evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: browser-runtime-contract-${{ github.run_id }}
+          name: node-runtime-contract-${{ github.run_id }}
           path: artifacts/browser_runtime_contract_v1.json
           if-no-files-found: warn
           retention-days: 90
