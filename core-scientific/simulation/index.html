@@ -1,60 +1,93 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>Presence Simulation</title>
-  <meta charset="UTF-8">
-  <script src="/kernel/sovereign.kernel.js"></script>
-  <script src="/integrity/rebuild.js"></script>
-  <script src="/kernel/state-evolution.js"></script>
-  <script src="/kernel/temporal-model.js"></script>
-  <canvas id="chart"></canvas>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="/simulation/graph.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Archived, read-only simulation interface pending runtime reconstruction and verification.">
+  <title>MAXIMAL-ONE — Simulation Archive</title>
   <style>
-    body {
-      font-family: system-ui;
-      max-width: 600px;
-      margin: 50px auto;
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
     }
-    button {
-      margin-top: 10px;
+
+    body {
+      max-width: 850px;
+      margin: 0 auto;
+      padding: 24px;
+      color: #202124;
+      background: #fff;
+      line-height: 1.6;
+    }
+
+    section {
+      margin: 20px 0;
+      padding: 16px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+
+    .status {
+      font-weight: 700;
+      color: #8a5700;
+    }
+
+    .muted {
+      color: #555;
+    }
+
+    a {
+      color: #0645ad;
     }
   </style>
 </head>
 <body>
+  <main>
+    <h1>Presence Simulation</h1>
 
-<h1>Presence Simulation</h1>
+    <p class="status">
+      ARCHIVED — RUNTIME NOT VERIFIED
+    </p>
 
-<p>Current Presence: <span id="presence-value">0</span></p>
-<p>Silence State: <span id="silence-value">true</span></p>
+    <section>
+      <h2>Execution status</h2>
+      <p>
+        This interface is temporarily read-only.
+        No simulation, event reconstruction, or state mutation
+        is executed by this page.
+      </p>
+    </section>
 
-<button onclick="simulateEvent()">Trigger Event (weight 5)</button>
+    <section>
+      <h2>Verification boundary</h2>
+      <p>
+        The previous implementation depended on external GitHub
+        issue retrieval, browser storage, an external chart library,
+        and root-relative resource paths.
+      </p>
+      <p>
+        Those dependencies have not yet been independently
+        verified as a reproducible simulation environment.
+      </p>
+    </section>
 
-<button onclick="recompute()">Recompute From Witness</button>
-  
-<script>
-  function simulateEvent() {
-    witness(5);
-    render();
-  }
+    <section>
+      <h2>Reactivation requirements</h2>
+      <ul>
+        <li>Explicit local data contract.</li>
+        <li>Deterministic event ordering.</li>
+        <li>Validated temporal transition function.</li>
+        <li>No undeclared external data dependency.</li>
+        <li>Browser runtime regression tests.</li>
+        <li>Exact-commit evidence and independent review.</li>
+      </ul>
+    </section>
 
-  function render() {
-    document.getElementById("presence-value").innerText = STATE.presence.toFixed(2);
-    document.getElementById("silence-value").innerText = STATE.silence;
-  }
-
-  async function recompute() {
-  const state = await recomputeStateFromWitness();
-
-  document.getElementById("presence-value").innerText =
-    state.presence.toFixed(2);
-
-  document.getElementById("silence-value").innerText =
-    state.silence;
-  }
-
-  render();
-</script>
-
+    <nav aria-label="Project navigation">
+      <a href="../../">Main research interface</a>
+      <span aria-hidden="true"> · </span>
+      <a href="../../orientation/">Orientation</a>
+    </nav>
+  </main>
 </body>
 </html>
