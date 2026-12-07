@@ -1,129 +1,201 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Maximal-One Scientific Interface</title>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Read-only scientific evidence interface for MAXIMAL-ONE.">
+  <title>MAXIMAL-ONE — Scientific Evidence View</title>
   <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+    }
+
     body {
-      background: #ffffff;
-      color: #111;
-      font-family: Arial, sans-serif;
-      padding: 40px;
       max-width: 900px;
-      margin: auto;
+      margin: 0 auto;
+      padding: 24px;
+      color: #202124;
+      background: #fff;
+      line-height: 1.6;
     }
 
-    h1 {
-      font-size: 28px;
+    h1, h2 {
+      line-height: 1.25;
     }
 
-    .box {
-      margin-top: 20px;
-      padding: 15px;
+    .panel {
+      margin: 20px 0;
+      padding: 16px;
       border: 1px solid #ccc;
+      border-radius: 6px;
     }
 
-    textarea {
-      width: 100%;
-      height: 100px;
-      margin-top: 10px;
+    .status {
+      font-weight: 700;
+      color: #8a5700;
     }
 
-    button {
-      margin-top: 10px;
-      padding: 6px 12px;
-      cursor: pointer;
+    .muted {
+      color: #555;
     }
 
     pre {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      padding: 12px;
       background: #f5f5f5;
-      padding: 10px;
-      overflow-x: auto;
+    }
+
+    a {
+      color: #0645ad;
     }
   </style>
 </head>
 
 <body>
+  <main>
+    <h1>MAXIMAL-ONE: Scientific Evidence View</h1>
 
-<h1>Maximal-One: Scientific Interface</h1>
+    <p class="status">
+      Scientific claim: UNDER INVESTIGATION
+    </p>
 
-<p>
-This interface provides direct interaction with the experimental system.
-No metaphysical assumptions are made.
-</p>
+    <section class="panel">
+      <h2>Evidence boundary</h2>
+      <p>
+        This page displays repository snapshots and research documentation.
+        It does not establish consciousness, a physical field, a universal
+        invariant, or a causal effect of consciousness on external reality.
+      </p>
+      <p class="muted">
+        No participant input is submitted. No backend dispatch, experiment,
+        autonomous execution, or continuous polling is performed.
+      </p>
+    </section>
 
-<div class="box">
-  <b>System State</b>
-  <div id="state">loading...</div>
-</div>
+    <section class="panel">
+      <h2>Repository snapshot</h2>
+      <p id="snapshot-status" class="muted" aria-live="polite">
+        Snapshot not yet loaded.
+      </p>
+      <pre id="snapshot">No snapshot data available.</pre>
+    </section>
 
-<div class="box">
-  <b>Submit Input</b>
-  <textarea id="input"></textarea>
-  <button onclick="send()">Submit</button>
-</div>
+    <section class="panel">
+      <h2>Scientific status report</h2>
+      <pre id="report">Report not yet loaded.</pre>
+    </section>
 
-<div class="box">
-  <b>Response</b>
-  <pre id="output"></pre>
-</div>
+    <section class="panel">
+      <h2>Measurement status</h2>
+      <p>
+        Alpha, sigma, and confidence must not be treated as measured
+        quantities unless a validated estimator and its evidence are
+        explicitly available.
+      </p>
+      <pre id="measurements">NOT COMPUTED</pre>
+    </section>
 
-<div class="box">
-  <b>Live Metrics</b>
-  <pre id="metrics"></pre>
-</div>
+    <nav aria-label="Project navigation">
+      <a href="../">Main research interface</a>
+      <span aria-hidden="true"> · </span>
+      <a href="../orientation/">Orientation</a>
+    </nav>
+  </main>
 
-<script>
-async function loadState() {
-  try {
-    const res = await fetch('../data/live_field_state.json');
-    const d = await res.json();
+  <script>
+    async function loadJson(path) {
+      const response = await fetch(path, {
+        method: "GET",
+        cache: "no-store"
+      });
 
-    document.getElementById("state").innerText =
-      d.global_state + " | coherence: " + d.field_coherence;
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${path}`);
+      }
 
-  } catch {
-    document.getElementById("state").innerText = "unavailable";
-  }
-}
+      return response.json();
+    }
 
-async function loadMetrics() {
-  try {
-    const res = await fetch('../public/live_truth.json');
-    const d = await res.json();
+    async function loadText(path) {
+      const response = await fetch(path, {
+        method: "GET",
+        cache: "no-store"
+      });
 
-    document.getElementById("metrics").innerText =
-      JSON.stringify(d, null, 2);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${path}`);
+      }
 
-  } catch {}
-}
+      return response.text();
+    }
 
-async function send() {
-  const value = document.getElementById("input").value;
+    function displayValue(value) {
+      return value === null || value === undefined
+        ? "NOT COMPUTED"
+        : value;
+    }
 
-  const res = await fetch('/api/dispatch', {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ input: value })
-  });
+    async function loadSnapshot() {
+      const status = document.getElementById("snapshot-status");
+      const output = document.getElementById("snapshot");
+      const measurements = document.getElementById("measurements");
 
-  const data = await res.json();
+      try {
+        const data = await loadJson("../public/live_truth.json");
+        const signal = data?.scientific_signal ?? {};
 
-  document.getElementById("output").innerText =
-    JSON.stringify(data, null, 2);
-}
+        const summary = {
+          system_state:
+            data?.global_state ??
+            data?.system_state ??
+            "UNKNOWN",
 
-setInterval(() => {
-  loadState();
-  loadMetrics();
-}, 3000);
+          decision:
+            data?.decision?.global ??
+            "PENDING",
 
-loadState();
-loadMetrics();
-</script>
+          falsifiability:
+            data?.falsifiability?.status ??
+            "UNKNOWN"
+        };
 
+        const measured = {
+          alpha: displayValue(signal.alpha),
+          sigma: displayValue(signal.sigma),
+          confidence: displayValue(signal.confidence)
+        };
+
+        output.textContent = JSON.stringify(summary, null, 2);
+        measurements.textContent =
+          JSON.stringify(measured, null, 2);
+
+        status.textContent =
+          "Static repository snapshot loaded. Not a live measurement.";
+
+      } catch (error) {
+        status.textContent = "Snapshot unavailable.";
+        output.textContent =
+          String(error?.message ?? error);
+        measurements.textContent = "NOT VERIFIED";
+      }
+    }
+
+    async function loadReport() {
+      const output = document.getElementById("report");
+
+      try {
+        output.textContent =
+          await loadText("../public/scientific_report.md");
+      } catch (error) {
+        output.textContent =
+          `Scientific report unavailable: ${String(error?.message ?? error)}`;
+      }
+    }
+
+    void loadSnapshot();
+    void loadReport();
+  </script>
 </body>
 </html>
