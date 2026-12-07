@@ -1,307 +1,226 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>MAXIMAL-ONE</title>
-
-  <link rel="stylesheet" href="./css/field.css" />
-
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="MAXIMAL-ONE research interface — current scientific status under investigation." />
+  <title>MAXIMAL-ONE — Research Interface</title>
   <style>
+    :root { color-scheme: dark; }
     body {
+      margin: 0;
+      padding: 28px;
       background: #0b0b0b;
       color: #e0e0e0;
-      font-family: monospace;
-      padding: 40px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      line-height: 1.55;
     }
-
-    h1 {
-      font-weight: normal;
-      opacity: 0.85;
-    }
-
-    #state {
-      margin-top: 10px;
-      opacity: 0.6;
-    }
-
-    #witness-input {
+    main { max-width: 920px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    h1 { font-weight: 500; letter-spacing: 0.04em; }
+    h2 { margin-top: 28px; font-size: 1rem; font-weight: 600; }
+    a { color: #a8c7fa; }
+    .panel { border: 1px solid #333; padding: 16px; margin-top: 18px; background: #101010; }
+    .muted { color: #aaa; }
+    .status { color: #f0c674; }
+    textarea {
+      box-sizing: border-box;
       width: 100%;
-      height: 120px;
-      margin-top: 30px;
-      background: transparent;
+      min-height: 120px;
+      margin-top: 12px;
+      padding: 12px;
       color: #e0e0e0;
-      border: 1px solid #333;
-      padding: 10px;
-      font-family: monospace;
-      resize: none;
+      background: #080808;
+      border: 1px solid #444;
+      font: inherit;
     }
-
-    #witness-submit {
+    button {
       margin-top: 10px;
-      background: transparent;
+      padding: 9px 14px;
       color: #e0e0e0;
-      border: 1px solid #333;
-      padding: 6px 14px;
+      background: #151515;
+      border: 1px solid #666;
+      font: inherit;
       cursor: pointer;
     }
-
-    #witness-submit:hover {
-      opacity: 0.7;
-    }
-
-    #event {
-      margin-top: 30px;
-      opacity: 0.8;
-      white-space: pre-wrap;
-    }
-
-    .nav-orientation {
-      position: fixed;
-      top: 20px;
-      right: 20px;
-      font-size: 12px;
-      opacity: 0.6;
-    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #report { max-height: 560px; overflow: auto; }
   </style>
 </head>
-
 <body>
+  <main>
+    <header>
+      <div>
+        <h1>MAXIMAL-ONE</h1>
+        <div class="status">Scientific status: UNDER INVESTIGATION</div>
+      </div>
+      <nav aria-label="Project links">
+        <a href="./orientation/">Orientation</a>
+        <span class="muted"> · </span>
+        <a href="./public/scientific_report.md">Scientific status report</a>
+      </nav>
+    </header>
 
-  <a href="/orientation/" class="nav-orientation">orientation</a>
-  <a href="/maximal-one/public/verify.html">verify independently</a>
-  <a href="/maximal-one/public/reproduce_anywhere.md">reproduce anywhere</a>
+    <section class="panel" aria-labelledby="boundary-title">
+      <h2 id="boundary-title">Evidence boundary</h2>
+      <p>
+        The current repository evidence does not establish the scientific claim,
+        consciousness, HCM causation, a physical field, or a universal invariant.
+        Historical and secondary diagnostics are not current confirmatory evidence.
+      </p>
+      <p class="muted">
+        This page reads repository files with same-origin GET requests and can run
+        a local browser computation. It does not send inputs to a backend, create
+        an external anchor, provide a digital signature, or calculate scientific
+        estimates for α or σ.
+      </p>
+    </section>
 
-  <h1>MAXIMAL-ONE</h1>
-  <div id="state">present</div>
+    <section class="panel" aria-labelledby="snapshot-title">
+      <h2 id="snapshot-title">Repository snapshot</h2>
+      <div id="snapshot-status" class="muted" aria-live="polite">Snapshot not yet read.</div>
+      <pre id="snapshot">No snapshot data displayed.</pre>
+    </section>
 
-  <div style="margin-bottom:20px; font-size:14px; opacity:0.8;">
-    This system tests whether a conditional spectral invariant (α) persists across independent datasets under strict falsification pressure.
-  </div>
+    <section class="panel" aria-labelledby="local-title">
+      <h2 id="local-title">Local-only computation</h2>
+      <p class="muted">
+        The input remains in this browser page. The displayed hashes are local
+        SHA-256 digests only; they are not signatures or independent verification.
+      </p>
+      <label for="witness-input">Input for local processing</label>
+      <textarea id="witness-input" autocomplete="off" spellcheck="false"></textarea>
+      <button id="witness-submit" type="button">Run local-only computation</button>
+      <div id="state" class="muted" aria-live="polite">Ready. No continuous execution.</div>
+      <pre id="event">No computation has been run.</pre>
+    </section>
 
-  <div id="field-indicator" class="field-indicator">
-    <span>Field Status:</span>
-    <span id="field-state">present</span>
-  </div>
+    <section class="panel" aria-labelledby="report-title">
+      <h2 id="report-title">Scientific status report</h2>
+      <pre id="report">Report has not yet been loaded.</pre>
+    </section>
 
-  <div class="state">Static snapshot; no continuous execution.</div>
+    <section class="panel" aria-labelledby="market-title">
+      <h2 id="market-title">Archived market layer</h2>
+      <p>
+        ARCHIVED / DISABLED / NON-SCIENTIFIC. No market signal, recommendation,
+        trading action, or market claim is provided or authorized here.
+      </p>
+    </section>
+  </main>
 
-  <textarea id="witness-input" placeholder="Enter any signal… (text, data, idea)" autocomplete="off"></textarea>
-  <button id="witness-submit">Run Local-Only Computation</button>
+  <script type="module">
+    import { bindIrreducibleReality } from "./core/irreducible_anchor.js";
+    import { unifiedField } from "./core/unified_field.js";
+    import { buildWitnessEnvelope } from "./core/witness_integrity.js";
+    import { decisionEngine } from "./core/decision_engine.js";
+    import { selfCorrectionLoop } from "./core/self_correction_loop.js";
+    import { externalWitnessAnchor } from "./core/external_witness_anchor.js";
+    import { systemSpine } from "./core/system_spine.js";
+    import { loadStateSnapshot } from "./core/live_stream.js";
 
-  <div style="margin-top:10px; font-size:12px; opacity:0.6;">
-    This system tests whether hidden structure (α) persists under deterministic conditions.
-  </div>
+    const input = document.getElementById("witness-input");
+    const submit = document.getElementById("witness-submit");
+    const state = document.getElementById("state");
+    const eventBox = document.getElementById("event");
+    const snapshotBox = document.getElementById("snapshot");
+    const snapshotStatus = document.getElementById("snapshot-status");
+    const reportBox = document.getElementById("report");
 
-  <div style="margin-top:20px; color:#ff5555;">
-    SYSTEM CAN FAIL AT ANY MOMENT.
-  </div>
-  
-  <button id="reproduce">Force External Reproduction</button>
-  <button id="collision">Force Collision</button>
-  <button id="public-reproduce">Public Reproduce</button>
-  <textarea id="challenge-input" placeholder="challenge the system..."></textarea>
-  <button id="challenge-submit">Challenge</button>
-  <button id="verify-public">Verify Publicly</button>
-  <button id="attack">Attack System</button>
-  <button id="mode-science">Scientific Mode</button>
-  <button
-    id="mode-market"
-    type="button"
-    disabled
-    title="Archived non-scientific experimental layer"
-  >
-    Market Mode — ARCHIVED / DISABLED
-  </button>
-  
-  <div id="event"></div>
-  <div id="external-challenges" style="margin-top:30px; opacity:0.75;">
-    Loading external challenges...
-  </div>
-  <div id="scientific-claim" style="margin-top:30px; opacity:0.75;">
-    Loading claim...
-  </div>
-  <div id="scientific-report" style="margin-top:30px; opacity:0.75;"></div>
-
-  <div id="market-signal" style="margin-top:30px; opacity:0.8;">
-    Loading extracted signal...
-  </div>
-
-  <div
-    id="market-interface"
-    style="margin-top:30px; opacity:0.75;"
-  >
-    MARKET LAYER: ARCHIVED / DISABLED / NON-SCIENTIFIC.
-  
-    No execution, recommendation, trading signal, or market claim
-    is authorized by the current scientific state.
-  </div>
-
-  <div id="pressure-log" style="margin-top:30px; opacity:0.8;">
-    Loading pressure export...
-  </div>
-
-  <div id="prediction-anchor" style="margin-top:30px; opacity:0.8;"></div>
-  <div id="irreducible-truth" style="margin-top:30px; opacity:0.9;"></div>
-  <div id="time-anchor" style="margin-top:30px; opacity:0.7;"></div>
-
-<script type="module">
-import { bindIrreducibleReality } from "./core/irreducible_anchor.js";
-import { unifiedField } from "./core/unified_field.js";
-import { buildWitnessEnvelope } from "./core/witness_integrity.js";
-import { decisionEngine } from "./core/decision_engine.js";
-import { selfCorrectionLoop } from "./core/self_correction_loop.js";
-import { externalWitnessAnchor } from "./core/external_witness_anchor.js";
-import { systemSpine } from "./core/system_spine.js";
-import { loadStateSnapshot } from "./core/live_stream.js";
-import { applyUiSafetyGuard } from "./core/ui_safety_guard.js";
-
-const input = document.getElementById("witness-input");
-const submit = document.getElementById("witness-submit");
-const state = document.getElementById("state");
-const eventBox = document.getElementById("event");
-
-applyUiSafetyGuard();
-
-async function getJson(path) {
-  const response = await fetch(path, { cache: "no-store" });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${path}`);
-  }
-
-  return response.json();
-}
-
-async function getText(path) {
-  const response = await fetch(path, { cache: "no-store" });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: ${path}`);
-  }
-
-  return response.text();
-}
-
-async function loadStaticPanels() {
-  const claim = document.getElementById("scientific-claim");
-  const report = document.getElementById("scientific-report");
-  const market = document.getElementById("market-interface");
-  const falsification = document.getElementById("external-challenges");
-
-  const results = await Promise.allSettled([
-    getJson("./core-scientific/minimal_claim.json"),
-    getText("./public/scientific_report.md"),
-    getJson("./public/market_interface.json"),
-    getJson("./public/falsification_entry.json")
-  ]);
-
-  if (results[0].status === "fulfilled") {
-    claim.innerText =
-      "SCIENTIFIC CLAIM — UNDER INVESTIGATION\n\n" +
-      results[0].value.statement +
-      "\n\nNULL:\n" +
-      results[0].value.null_hypothesis;
-  } else {
-    claim.innerText = "Scientific claim unavailable.";
-  }
-
-  if (results[1].status === "fulfilled") {
-    report.innerText = results[1].value;
-  } else {
-    report.innerText = "Scientific report unavailable.";
-  }
-
-  if (results[2].status === "fulfilled") {
-    market.innerText =
-      "MARKET LAYER — ARCHIVED / DISABLED\n\n" +
-      JSON.stringify(results[2].value, null, 2);
-  } else {
-    market.innerText = "Market layer unavailable and disabled.";
-  }
-
-  if (results[3].status === "fulfilled") {
-    falsification.innerText =
-      "FALSIFICATION ENTRY\n\n" +
-      JSON.stringify(results[3].value, null, 2);
-  } else {
-    falsification.innerText = "Falsification entry unavailable.";
-  }
-}
-
-void loadStaticPanels();
-
-state.innerText = "Loading static snapshot...";
-
-loadStateSnapshot(
-  async snapshot => {
-    const signal = snapshot?.scientific_signal ?? {};
-
-    const currentState =
-      snapshot?.global_state ??
-      snapshot?.decision?.global ??
-      snapshot?.system_state ??
-      "unknown";
-
-    document.getElementById("field-state").innerText =
-      currentState;
-
-    const confidence = signal.confidence;
-
-    state.innerText =
-      Number.isFinite(confidence) && confidence > 0.7
-        ? "snapshot: coherent"
-        : "snapshot: under verification";
-
-    eventBox.innerText =
-      "STATIC SNAPSHOT LOADED\n\n" +
-      JSON.stringify(snapshot, null, 2) +
-      "\n\nNo external dispatch or persistent mutation was attempted.";
-  },
-  {
-    url: "./public/live_truth.json",
-    maxRetries: 2,
-    retryDelayMs: 500,
-    onError: error => {
-      state.innerText = "Snapshot unavailable";
-      eventBox.innerText = String(error);
+    async function loadSnapshot() {
+      const handle = loadStateSnapshot(
+        async data => {
+          const signal = data?.scientific_signal ?? {};
+          const summary = {
+            system_state: data?.system_state ?? "unknown",
+            decision: data?.decision?.global ?? "pending",
+            falsifiability: data?.falsifiability?.status ?? "unknown",
+            alpha: signal.alpha ?? "NOT COMPUTED",
+            sigma: signal.sigma ?? "NOT COMPUTED",
+            confidence: signal.confidence ?? "NOT COMPUTED"
+          };
+          snapshotBox.textContent = JSON.stringify(summary, null, 2);
+          snapshotStatus.textContent = "Static repository snapshot loaded; not a live measurement.";
+        },
+        {
+          url: "./public/live_truth.json",
+          maxRetries: 0,
+          onError: error => {
+            snapshotStatus.textContent = "Snapshot unavailable.";
+            snapshotBox.textContent = String(error?.message ?? error);
+          }
+        }
+      );
+      await handle.done;
     }
-  }
-);
 
-submit.addEventListener("click", async () => {
-  const value = input.value.trim();
+    async function loadReport() {
+      try {
+        const response = await fetch("./public/scientific_report.md", {
+          cache: "no-store"
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        reportBox.textContent = await response.text();
+      } catch (error) {
+        reportBox.textContent = `Scientific report unavailable: ${String(error?.message ?? error)}`;
+      }
+    }
 
-  if (!value) return;
+    submit.addEventListener("click", async () => {
+      const value = input.value.trim();
+      if (!value) {
+        state.textContent = "Enter input before running local processing.";
+        return;
+      }
 
-  state.innerText = "local-only processing";
+      submit.disabled = true;
+      state.textContent = "Running local-only computation…";
+      eventBox.textContent = "";
 
-  try {
-    const result = await systemSpine(value, {
-      bindReality: bindIrreducibleReality,
-      unifiedField,
-      buildEnvelope: buildWitnessEnvelope,
-      decisionEngine,
-      externalAnchor: externalWitnessAnchor,
-      selfCorrect: selfCorrectionLoop
+      try {
+        const result = await systemSpine(value, {
+          bindReality: bindIrreducibleReality,
+          unifiedField,
+          buildEnvelope: buildWitnessEnvelope,
+          decisionEngine,
+          externalAnchor: externalWitnessAnchor,
+          selfCorrect: selfCorrectionLoop
+        });
+
+        const summary = {
+          computation_scope: "LOCAL_BROWSER_ONLY",
+          reality_provenance: result.reality?.provenance ?? null,
+          field: {
+            signature: result.field?.signature ?? null,
+            measurement_status: result.field?.measurement_status ?? "UNKNOWN",
+            alpha: result.field?.alpha ?? null,
+            sigma: result.field?.sigma ?? null
+          },
+          envelope: {
+            hash: result.envelope?.hash ?? null,
+            signature_status: result.envelope?.signature_status ?? "UNKNOWN"
+          },
+          external_anchor_status: result.external?.status ?? "UNKNOWN",
+          external_verification: result.external?.external_verification ?? false,
+          decision_action: result.decision?.action ?? "UNKNOWN"
+        };
+
+        eventBox.textContent = JSON.stringify(summary, null, 2);
+        state.textContent =
+          "Local computation completed. No scientific estimate, external anchor, or independent verification was produced.";
+      } catch (error) {
+        state.textContent = "Local computation failed.";
+        eventBox.textContent = String(error?.stack ?? error);
+      } finally {
+        submit.disabled = false;
+      }
     });
 
-    eventBox.innerText =
-      "LOCAL-ONLY SYSTEM SPINE OUTPUT\n\n" +
-      JSON.stringify(result, null, 2) +
-      "\n\nNo backend dispatch was attempted.";
-
-    state.innerText = "local-only result";
-
-  } catch (error) {
-    state.innerText = "local computation failed";
-    eventBox.innerText = String(error?.stack ?? error);
-  }
-});
-</script>
-  
-  <div id="witness-panel" style="margin-top:20px; opacity:0.7;">
-    Loading scientific signal...
-  </div>
-
+    void loadSnapshot();
+    void loadReport();
+  </script>
 </body>
 </html>
