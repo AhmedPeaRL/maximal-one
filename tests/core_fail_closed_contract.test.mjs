@@ -13,6 +13,42 @@ if (!globalThis.crypto?.subtle) {
   });
 }
 
+function makeEnvelope(payload) {
+  return {
+    payload,
+    hash: "a".repeat(64),
+    algorithm: "SHA-256",
+    signature_status: "UNSIGNED_HASH_ONLY"
+  };
+}
+
+function makeModules(overrides = {}) {
+  return {
+    bindReality: async () => ({ source: "test" }),
+
+    unifiedField: async ({ input }) => ({
+      input,
+      alpha: null,
+      sigma: null,
+      confidence: null,
+      drift: null
+    }),
+
+    buildEnvelope: async field => makeEnvelope(field),
+
+    decisionEngine,
+
+    externalAnchor: async () => ({
+      status: "NOT_INDEPENDENTLY_VERIFIED",
+      external_verification: false
+    }),
+
+    selfCorrect: selfCorrectionLoop,
+
+    ...overrides
+  };
+}
+
 test("missing decision inputs never become authorization", () => {
   const result = decisionEngine({});
 
@@ -20,6 +56,7 @@ test("missing decision inputs never become authorization", () => {
   assert.equal(result.status, "INSUFFICIENT_INPUT");
   assert.equal(result.decision_authorized, false);
   assert.equal(result.epistemic_policy.execution_disabled, true);
+
   assert.deepEqual(result.missing_fields, [
     "alpha",
     "sigma",
@@ -38,10 +75,12 @@ test("missing correction inputs return explicit HOLD", async () => {
 
   assert.equal(result.action, "HOLD");
   assert.equal(result.status, "INSUFFICIENT_INPUT");
+
   assert.deepEqual(result.missing_fields, [
     "confidence",
     "drift"
   ]);
+
   assert.equal(result.execution_disabled, true);
 });
 
@@ -50,6 +89,7 @@ test("missing signal cannot produce implicit correction", async () => {
 
   assert.equal(result.action, "HOLD");
   assert.equal(result.status, "INSUFFICIENT_INPUT");
+  assert.equal(result.execution_disabled, true);
 });
 
 test("missing modules fail before any execution", async () => {
@@ -68,40 +108,109 @@ test("missing modules fail before any execution", async () => {
   assert.equal(calls, 0);
 });
 
-test("null scientific metrics remain null through the spine", async () => {
-  const result = await systemSpine("test", {
-    bindReality: async () => ({ source: "test" }),
+test("system spine passes the actual envelope payload to consumers", async () => {
+  let decisionInput;
+  let correctionInput;
+  let externalInput;
 
-    unifiedField: async ({ input }) => ({
-      input,
-      alpha: null,
-      sigma: null
-    }),
+  const modules = makeModules({
+    decisionEngine: input => {
+      decisionInput = input;
+      return decisionEngine(input);
+    },
 
-    buildEnvelope: async () => ({
-      alpha: null,
-      sigma: null,
-      confidence: null,
-      drift: null
-    }),
+    selfCorrect: async payload => {
+      correctionInput = payload;
+      return selfCorrectionLoop(payload);
+    },
 
-    decisionEngine,
+    externalAnchor: async envelope => {
+      externalInput = envelope;
 
-    externalAnchor: async () => ({
-      status: "NOT_INDEPENDENTLY_VERIFIED",
-      external_verification: false
-    }),
-
-    selfCorrect: selfCorrectionLoop
+      return {
+        status: "NOT_INDEPENDENTLY_VERIFIED",
+        external_verification: false
+      };
+    }
   });
 
+  const result = await systemSpine("test", modules);
+
+  assert.equal(result.envelope.payload.input, "test");
+
+  assert.equal(result.envelope.payload.alpha, null);
+  assert.equal(result.envelope.payload.sigma, null);
+
+  assert.deepEqual(decisionInput, {
+    alpha: null,
+    sigma: null,
+    confidence: null,
+    drift: null
+  });
+
+  assert.deepEqual(
+    correctionInput,
+    result.envelope.payload
+  );
+
+  assert.deepEqual(externalInput, result.envelope);
+
   assert.equal(result.decision.action, "HOLD");
-  assert.equal(result.decision.status, "INSUFFICIENT_INPUT");
-  assert.equal(result.correction.status, "INSUFFICIENT_INPUT");
+  assert.equal(
+    result.decision.status,
+    "INSUFFICIENT_INPUT"
+  );
 
-  assert.equal(result.envelope.alpha, null);
-  assert.equal(result.envelope.sigma, null);
+  assert.equal(
+    result.correction.status,
+    "INSUFFICIENT_INPUT"
+  );
 
-  assert.equal(result.external.external_verification, false);
-  assert.equal(result.external_truth.external_verification, false);
+  assert.equal(
+    result.external.external_verification,
+    false
+  );
+
+  assert.equal(
+    result.external_truth.external_verification,
+    false
+  );
+});
+
+test("missing envelope payload stops before decision or correction", async () => {
+  let decisionCalls = 0;
+  let externalCalls = 0;
+  let correctionCalls = 0;
+
+  const modules = makeModules({
+    buildEnvelope: async () => ({
+      hash: "a".repeat(64),
+      algorithm: "SHA-256",
+      signature_status: "UNSIGNED_HASH_ONLY"
+    }),
+
+    decisionEngine: () => {
+      decisionCalls++;
+      return decisionEngine({});
+    },
+
+    externalAnchor: async () => {
+      externalCalls++;
+      return {};
+    },
+
+    selfCorrect: async () => {
+      correctionCalls++;
+      return {};
+    }
+  });
+
+  await assert.rejects(
+    systemSpine("test", modules),
+    /INVALID_ENVELOPE_PAYLOAD/
+  );
+
+  assert.equal(decisionCalls, 0);
+  assert.equal(externalCalls, 0);
+  assert.equal(correctionCalls, 0);
 });
