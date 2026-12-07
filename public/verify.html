@@ -1,83 +1,109 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>MAXIMAL-ONE VERIFIER</title>
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAXIMAL-ONE — Verification Status</title>
   <style>
     body {
       background: #0b0b0b;
       color: #e0e0e0;
       font-family: monospace;
-      padding: 40px;
+      line-height: 1.6;
+      padding: 32px;
+      max-width: 900px;
+      margin: auto;
     }
 
-    button {
-      margin-top: 20px;
-      padding: 10px 20px;
-      background: transparent;
+    .panel {
       border: 1px solid #444;
-      color: #e0e0e0;
-      cursor: pointer;
+      background: #111;
+      padding: 20px;
+      margin: 20px 0;
     }
 
-    pre {
-      margin-top: 20px;
-      background: #111;
-      padding: 15px;
-      overflow-x: auto;
+    .status {
+      color: #ffcc66;
+      font-weight: bold;
+    }
+
+    a {
+      color: #a8c7fa;
     }
   </style>
 </head>
-
 <body>
+  <h1>MAXIMAL-ONE — Verification Status</h1>
 
-<h1>MAXIMAL-ONE • INDEPENDENT VERIFIER</h1>
+  <section class="panel">
+    <h2>Current status</h2>
+    <p class="status">
+      INDEPENDENT VERIFICATION NOT AVAILABLE
+    </p>
 
-<div>
-This page verifies the system WITHOUT trusting it.
-</div>
+    <p>
+      This page does not currently perform independent
+      verification of a canonical report or repository artifact.
+    </p>
+  </section>
 
-<button id="verify">Run Verification</button>
+  <section class="panel">
+    <h2>Evidence boundary</h2>
 
-<pre id="output">Waiting...</pre>
+    <ul>
+      <li>
+        No canonical report is verified by this page.
+      </li>
+      <li>
+        No report hash is independently recomputed here.
+      </li>
+      <li>
+        No digital signature is checked.
+      </li>
+      <li>
+        No external anchor or trusted timestamp is established.
+      </li>
+      <li>
+        No scientific claim or replication is validated.
+      </li>
+    </ul>
+  </section>
 
-<script>
-async function verify() {
-  const out = document.getElementById("output");
-  out.innerText = "Running...\n";
+  <section class="panel">
+    <h2>Requirements for future verification</h2>
 
-  try {
-    const report = await fetch('../artifacts/canonical_report.json');
-    const reportData = await report.json();
+    <p>
+      A future verifier requires an explicitly identified
+      canonical report, its exact source commit, a documented
+      canonicalization and hashing specification, and a
+      reproducible verification procedure.
+    </p>
 
-    const hashFile = await fetch('../artifacts/report.hash');
-    const expectedHash = (await hashFile.text()).trim();
+    <p>
+      The expected digest must come from a separately
+      identified trusted source. A digest stored beside
+      the report is not, by itself, independent authentication.
+    </p>
+  </section>
 
-    const encoder = new TextEncoder();
-    const data = encoder.encode(JSON.stringify(reportData));
+  <section class="panel">
+    <h2>Project status</h2>
 
-    const digest = await crypto.subtle.digest('SHA-256', data);
-    const actualHash = Array.from(new Uint8Array(digest))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
+    <p>
+      Scientific status: UNDER INVESTIGATION
+    </p>
 
-    const valid = actualHash === expectedHash;
+    <p>
+      Verification status: NOT PERFORMED
+    </p>
 
-    out.innerText =
-      "HASH MATCH: " + valid + "\n\n" +
-      "EXPECTED: " + expectedHash + "\n" +
-      "ACTUAL:   " + actualHash + "\n\n" +
-      "ALPHA: " + reportData.spectral_profile.estimated_alpha + "\n" +
-      "SIGMA: " + reportData.spectral_profile.bootstrap_std + "\n";
+    <p>
+      Claim promotion authority: NONE
+    </p>
+  </section>
 
-  } catch (e) {
-    out.innerText = "ERROR:\n" + e.message;
-  }
-}
-
-document.getElementById("verify").onclick = verify;
-</script>
-
+  <p>
+    <a href="../index.html">Return to project interface</a>
+  </p>
 </body>
 </html>
