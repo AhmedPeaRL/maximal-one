@@ -1,4 +1,4 @@
-name: Static Call-Graph Inventory (Review Only)
+name: Static Source Inventory (Review Only)
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   static-inventory:
-    name: Build exact-commit static inventory
+    name: Build exact-commit static inventories
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: "3.11.18"
 
-      - name: Run isolated static-inventory tests
+      - name: Run isolated Python static-inventory tests
         shell: bash
         run: |
           set -euo pipefail
@@ -54,6 +54,15 @@ jobs:
           python -m unittest discover \
             -s tests \
             -p "test_static_call_graph_inventory_v1.py" \
+            -v
+
+      - name: Run JavaScript static-surface tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m unittest \
+            tests.test_javascript_static_surface_inventory_v1 \
             -v
 
       - name: Run output-dir contract regression tests
@@ -65,7 +74,7 @@ jobs:
             tests.test_output_dir_contract \
             -v
 
-      - name: Generate exact-commit static inventory
+      - name: Generate exact-commit Python static inventory
         shell: bash
         env:
           EXPECTED_SHA: ${{ github.sha }}
@@ -78,13 +87,28 @@ jobs:
           test -s artifacts/static_call_graph_inventory_v1.json
           test -s artifacts/static_call_graph_inventory_v1.md
 
+      - name: Generate exact-commit JavaScript static-surface inventory
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          python scripts/javascript_static_surface_inventory_v1.py \
+            --expected-sha "$EXPECTED_SHA"
+
+          test -s artifacts/javascript_static_surface_inventory_v1.json
+          test -s artifacts/javascript_static_surface_inventory_v1.md
+
       - name: Upload static inventory evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: static-call-graph-inventory-${{ github.run_id }}
+          name: static-source-inventory-${{ github.run_id }}
           path: |
             artifacts/static_call_graph_inventory_v1.json
             artifacts/static_call_graph_inventory_v1.md
+            artifacts/javascript_static_surface_inventory_v1.json
+            artifacts/javascript_static_surface_inventory_v1.md
           if-no-files-found: warn
           retention-days: 90
