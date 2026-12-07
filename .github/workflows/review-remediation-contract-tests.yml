@@ -1,0 +1,61 @@
+name: Review Remediation Contract Tests (Review Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact final commit SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-remediation-contract-tests
+  cancel-in-progress: false
+
+jobs:
+  contract-tests:
+    if: github.ref == 'refs/heads/review/type1-v4-remediation'
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.expected_sha }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Verify exact identity
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+
+          node --check core/decision_engine.js
+          node --check core/self_correction_loop.js
+          node --check core/system_spine.js
+
+      - name: Run fail-closed regression tests
+        run: |
+          node --test \
+            tests/core_fail_closed_contract.test.mjs
