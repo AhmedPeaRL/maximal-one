@@ -1,55 +1,74 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>maximal-one — Live Proof</title>
-<style>
-body {
-  background: #0a0a0a;
-  color: #e6e6e6;
-  font-family: monospace;
-  padding: 40px;
-}
-.box {
-  border: 1px solid #333;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-.good { color: #00ff9c; }
-.warn { color: #ffcc00; }
-.bad { color: #ff4d4d; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>MAXIMAL-ONE — Proof Status</title>
+  <style>
+    body {
+      background: #0b0b0b;
+      color: #e0e0e0;
+      font-family: monospace;
+      line-height: 1.7;
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 24px;
+    }
+    section {
+      border: 1px solid #444;
+      background: #111;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    .status { color: #ffcc66; font-weight: bold; }
+    a { color: #a8c7fa; }
+  </style>
 </head>
 <body>
+  <h1>MAXIMAL-ONE — Proof Status</h1>
 
-<h1>maximal-one — Live Irreducible Proof</h1>
+  <section>
+    <h2>Current verification status</h2>
+    <p class="status">PROOF NOT AVAILABLE</p>
+    <p>
+      This page is a static status notice.
+      It does not execute a proof or verify a scientific result.
+    </p>
+  </section>
 
-<div class="box">
-  <h2>Truth State</h2>
-  <pre id="truth">loading...</pre>
-</div>
+  <section>
+    <h2>Evidence boundary</h2>
+    <ul>
+      <li>No reproducibility bundle is assumed to exist.</li>
+      <li>No canonical report is loaded.</li>
+      <li>No hash is independently verified.</li>
+      <li>No digital signature is established.</li>
+      <li>No external timestamp is established.</li>
+      <li>No scientific claim or replication is validated.</li>
+    </ul>
+  </section>
 
-<div class="box">
-  <h2>Reproducibility Signal</h2>
-  <pre id="report">loading...</pre>
-</div>
+  <section>
+    <h2>Requirements for future proof</h2>
+    <ul>
+      <li>Identified canonical source commit.</li>
+      <li>Identified canonical report.</li>
+      <li>Documented canonicalization specification.</li>
+      <li>Independent expected digest provenance.</li>
+      <li>Reproducible verification procedure.</li>
+      <li>Exact-commit verification evidence.</li>
+    </ul>
+  </section>
 
-<script>
-async function load() {
-  try {
-    const truth = await fetch("live_truth.json").then(r => r.json());
-    document.getElementById("truth").textContent = JSON.stringify(truth, null, 2);
+  <section>
+    <h2>Scientific disposition</h2>
+    <p>Scientific status: UNDER INVESTIGATION</p>
+    <p>Verification status: NOT PERFORMED</p>
+    <p>Claim support: NONE ESTABLISHED</p>
+    <p>Promotion authority: NONE</p>
+  </section>
 
-    const report = await fetch("repro_bundle/canonical_report.json").then(r => r.json());
-    document.getElementById("report").textContent = JSON.stringify(report.spectral_profile, null, 2);
-
-  } catch (e) {
-    document.body.innerHTML += "<p class='bad'>Failed to load live data</p>";
-  }
-}
-
-load();
-</script>
-
+  <p><a href="../index.html">Return to project interface</a></p>
 </body>
 </html>
