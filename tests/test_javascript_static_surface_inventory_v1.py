@@ -98,6 +98,37 @@ class JavaScriptSurfaceInventoryTests(unittest.TestCase):
                 "BOUNDED_LEXICAL_SCAN_NO_IMPORT_EXECUTION_NO_AST",
             )
 
+    def test_parent_relative_import_is_normalized_and_resolved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            (root / "core").mkdir()
+            (root / "tests").mkdir()
+
+            (root / "core" / "target.js").write_text(
+                "export const target = true;",
+                encoding="utf-8",
+            )
+
+            (root / "tests" / "entry.mjs").write_text(
+                'import "../core/target.js";',
+                encoding="utf-8",
+            )
+
+            report = build_inventory(root, "d" * 40)
+
+            self.assertEqual(
+                report["unresolved_local_imports"],
+                [],
+            )
+
+            self.assertTrue(
+                any(
+                    edge["local_target"] == "core/target.js"
+                    for edge in report["module_references"]
+                )
+            )
+            
     def test_unresolved_relative_import_is_not_silently_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
