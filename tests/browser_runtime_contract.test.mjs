@@ -15,6 +15,9 @@ import { applyUiSafetyGuard, DISABLED_CONTROL_IDS } from "../core/ui_safety_guar
 import { unifiedField } from "../core/unified_field.js";
 import { decisionEngine } from "../core/decision_engine.js";
 import { selfCorrectionLoop } from "../core/self_correction_loop.js";
+import {
+  handler as retiredWitnessHandler
+} from "../netlify/functions/witness.js";
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", {
@@ -277,4 +280,43 @@ test("writes a bounded runtime-contract artifact", () => {
     "artifacts/browser_runtime_contract_v1.json",
     JSON.stringify(report, null, 2) + "\n"
   );
+});
+
+test("retired Netlify witness endpoint never dispatches externally", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error("Unexpected external dispatch");
+  };
+
+  try {
+    const response = await retiredWitnessHandler({
+      httpMethod: "POST",
+      body: JSON.stringify({ sample: true })
+    });
+
+    assert.equal(response.statusCode, 410);
+
+    assert.equal(
+      response.headers["Cache-Control"],
+      "no-store"
+    );
+
+    assert.deepEqual(
+      JSON.parse(response.body),
+      {
+        ok: false,
+        retired: true,
+        external_dispatch_enabled: false,
+        reason:
+          "External witness dispatch is not part of the current authorized interface."
+      }
+    );
+
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
