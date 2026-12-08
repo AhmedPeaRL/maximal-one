@@ -214,3 +214,48 @@ test("missing envelope payload stops before decision or correction", async () =>
   assert.equal(externalCalls, 0);
   assert.equal(correctionCalls, 0);
 });
+
+test("invalid envelope payload types fail before downstream consumers", async () => {
+  for (const payload of [null, [], "invalid"]) {
+    const calls = {
+      decision: 0,
+      external: 0,
+      correction: 0
+    };
+
+    const modules = makeModules({
+      buildEnvelope: async () => ({
+        payload,
+        hash: "a".repeat(64),
+        algorithm: "SHA-256",
+        signature_status: "UNSIGNED_HASH_ONLY"
+      }),
+
+      decisionEngine: () => {
+        calls.decision++;
+        return decisionEngine({});
+      },
+
+      externalAnchor: async () => {
+        calls.external++;
+        return {};
+      },
+
+      selfCorrect: async () => {
+        calls.correction++;
+        return {};
+      }
+    });
+
+    await assert.rejects(
+      systemSpine("test", modules),
+      /INVALID_ENVELOPE_PAYLOAD/
+    );
+
+    assert.deepEqual(calls, {
+      decision: 0,
+      external: 0,
+      correction: 0
+    });
+  }
+});
