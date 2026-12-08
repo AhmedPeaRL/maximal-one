@@ -1,0 +1,112 @@
+name: Market Residue Reference Audit (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "scripts/**"
+      - "tests/**"
+      - "analysis/**"
+      - "core/**"
+      - "core-scientific/**"
+      - "api/**"
+      - "netlify/**"
+      - "public/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-residue-audit-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  market-residue-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.18"
+
+      - name: Run isolated market-residue audit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m unittest discover \
+            -s tests \
+            -p "test_market_residue_reference_audit.py" \
+            -v
+
+      - name: Generate exact-commit market-residue inventory
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          python scripts/audit_market_residue_references.py \
+            --output artifacts/market_residue_reference_audit_v1.json
+
+          test -s artifacts/market_residue_reference_audit_v1.json
+
+          python -c '
+          import json
+          import os
+
+          with open(
+              "artifacts/market_residue_reference_audit_v1.json",
+              encoding="utf-8"
+          ) as handle:
+              report = json.load(handle)
+
+          expected = os.environ["EXPECTED_SHA"]
+
+          assert report["source_commit"] == expected
+          assert report["schema"] == \
+              "HCM_MARKET_RESIDUE_REFERENCE_AUDIT_V1"
+          assert not report["read_errors"]
+          assert not report["python_parse_errors"]
+
+          print("Exact source commit:", report["source_commit"])
+          print("Audit status:", report["status"])
+          print("Reference hits:", len(report["hits"]))
+          '
+
+      - name: Upload market-residue audit evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: market-residue-reference-audit-${{ github.run_id }}
+          path: artifacts/market_residue_reference_audit_v1.json
+          if-no-files-found: warn
+          retention-days: 90
