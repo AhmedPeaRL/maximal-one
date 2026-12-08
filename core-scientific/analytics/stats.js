@@ -13,6 +13,6 @@ function computeAverageWeight(events) {
   return events.reduce((sum, e) => sum + e.weight, 0) / events.length;
 }
 
-function steadyState(rate, avgWeight, lambda) {
+export function steadyState(rate, avgWeight, lambda) {
   return (rate * avgWeight) / lambda;
 }
