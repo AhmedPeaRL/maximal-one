@@ -1,14 +1,6 @@
-import { Rhythm } from "./rhythm.js";
+const RETIRED_MESSAGE =
+  "DISABLED: legacy presence integration is retired pending a reviewed implementation.";
 
-window.addEventListener("mousemove", () => {
-  Rhythm.state = "disturbed";
-  Rhythm.observe();
-});
-
-import { VoiceGate } from "./voice-gate.js";
-
-export function delegatePresenceSignal(signal, source) {
-  return VoiceGate.speak(signal, source);
+export function delegatePresenceSignal(_signal, _source) {
+  throw new Error(RETIRED_MESSAGE);
 }
-
-window.__SOVEREIGN_WITNESS__ = witness;
