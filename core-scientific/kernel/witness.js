@@ -1,7 +1,6 @@
-import { Rhythm } from "./rhythm.js";
+const RETIRED_MESSAGE =
+  "DISABLED: legacy witness integration is retired pending a reviewed implementation.";
 
-setInterval(() => {
-  if (Date.now() - Rhythm.timestamp > 3000) {
-    Rhythm.state = "still";
-  }
-}, 1000);
+export async function witness(_input) {
+  throw new Error(RETIRED_MESSAGE);
+}
