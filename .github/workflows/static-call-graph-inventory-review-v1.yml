@@ -94,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           node --test tests/javascript_ast_import_export_audit_v1.test.mjs
-
+      
       - name: Generate exact-commit JavaScript AST import-export audit
         shell: bash
         env:
@@ -102,8 +102,12 @@ jobs:
         run: |
           set -euo pipefail
 
+          mkdir -p artifacts
+
           node scripts/javascript_ast_import_export_audit_v1.mjs \
-            --expected-sha "$EXPECTED_SHA"
+            --expected-commit "$EXPECTED_SHA" \
+            --json-out artifacts/javascript_ast_import_export_audit_v1.json \
+            --md-out artifacts/javascript_ast_import_export_audit_v1.md
 
           test -s artifacts/javascript_ast_import_export_audit_v1.json
           test -s artifacts/javascript_ast_import_export_audit_v1.md
@@ -118,15 +122,27 @@ jobs:
           ) as handle:
               report = json.load(handle)
 
-          assert report["source_commit"] == os.environ["EXPECTED_SHA"]
-          assert report["parser"]["name"] == "acorn"
-          assert report["parser"]["version"] == "8.19.0"
+          assert report["commit"] == os.environ["EXPECTED_SHA"]
+          assert report["acorn_version"] == "8.19.0"
           assert report["parse_failures"] == []
 
-          print("Exact source commit:", report["source_commit"])
-          print("AST audit status:", report["status"])
-          print("Unresolved local imports:", len(report["unresolved_local_imports"]))
-          print("Missing named exports:", len(report["missing_named_exports"]))
+          unresolved = report["unresolved_local_references"]
+          missing = report["missing_named_exports"]
+          dynamic = report["non_literal_references"]
+
+          status = (
+              "REVIEW_REQUIRED"
+              if unresolved or missing or dynamic
+              else "NO_FINDINGS_WITHIN_SCOPE"
+          )
+
+          print("Exact source commit:", report["commit"])
+          print("Parser: Acorn", report["acorn_version"])
+          print("AST audit status:", status)
+          print("Unresolved local references:", len(unresolved))
+          print("Missing named exports:", len(missing))
+          print("Non-literal references:", len(dynamic))
+          print("Parse failures:", len(report["parse_failures"]))
           '
 
       - name: Run output-dir contract regression tests
