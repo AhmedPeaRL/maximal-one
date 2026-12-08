@@ -1,4 +1,3 @@
-CodeBlock language="javascript" editable>
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -141,4 +140,3 @@ assert.equal(
     "core/rhythm.js"
   );
 });
-</CodeBlock>
