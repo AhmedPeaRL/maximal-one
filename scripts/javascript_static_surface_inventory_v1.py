@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+import posixpath
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -255,20 +256,38 @@ def analyze_javascript(source: str, path: str) -> dict:
     }
 
 
-def _resolve_relative(specifier: str, source_path: str, known_paths: set[str]) -> str | None:
+def _resolve_relative(
+    specifier: str,
+    source_path: str,
+    known_paths: set[str],
+) -> str | None:
     if not specifier.startswith("."):
         return None
-    base = (Path(source_path).parent / specifier).as_posix()
+
+    base = posixpath.normpath(
+        posixpath.join(
+            posixpath.dirname(source_path),
+            specifier,
+        )
+    )
+
     candidates = [base]
-    if not Path(base).suffix:
-        candidates.extend(base + ext for ext in sorted(SOURCE_EXTENSIONS))
-        candidates.extend((Path(base) / ("index" + ext)).as_posix()
-                          for ext in sorted(SOURCE_EXTENSIONS))
-    normalized = Path(base).as_posix()
-    candidates.extend([normalized + "/index.js", normalized + "/index.mjs", normalized + "/index.cjs"])
+
+    if not posixpath.splitext(base)[1]:
+        candidates.extend(
+            base + ext
+            for ext in sorted(SOURCE_EXTENSIONS)
+        )
+
+        candidates.extend(
+            posixpath.join(base, "index" + ext)
+            for ext in sorted(SOURCE_EXTENSIONS)
+        )
+
     for candidate in candidates:
         if candidate in known_paths:
             return candidate
+
     return None
 
 
