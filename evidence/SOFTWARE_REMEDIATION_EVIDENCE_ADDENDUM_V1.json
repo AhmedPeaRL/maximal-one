@@ -1,0 +1,119 @@
+{
+  "schema": "HCM_SOFTWARE_REMEDIATION_EVIDENCE_ADDENDUM_V1",
+  "status": "INTERIM_EVIDENCE_ONLY",
+  "repository": "AhmedPeaRL/maximal-one",
+  "review_branch": "review/type1-v4-remediation",
+  "review_snapshot": "c588f2e3f48b911cf853b83e888a629de781c467",
+  "main_snapshot": "9749de9253f144eeda9e1b60cb219cfc5f201ecc",
+  "branch_comparison": {
+    "status": "diverged",
+    "ahead_by": 1042,
+    "behind_by": 36
+  },
+  "main_modified": false,
+  "independent_human_review": "PENDING",
+  "human_disposition": "PENDING",
+  "artifacts": [
+    {
+      "name": "node-runtime-contract",
+      "source_commit": "e7b8edbae4af7ecf4b8bad2053f0338a6cb56603",
+      "run_id": 48016193210,
+      "job_id": 147305715427,
+      "artifact_id": 16148180230,
+      "zip_sha256": "657164d9e31b39cc993c6a1473871dbaaf39ba7e7209db14ab13f0beebf23b49",
+      "tests_passed": 16,
+      "tests_failed": 0,
+      "mode": "NODE_MOCKED_RUNTIME"
+    },
+    {
+      "name": "static-source-inventory",
+      "source_commit": "e7b8edbae4af7ecf4b8bad2053f0338a6cb56603",
+      "run_id": 48016192733,
+      "job_id": 147305713892,
+      "artifact_id": 16148200186,
+      "zip_sha256": "9e6cfaf6a66cb9a67bf4bf26f2672edb486da21a0d5be40931d309a5531c3bd5"
+    },
+    {
+      "name": "static-source-inventory",
+      "source_commit": "c588f2e3f48b911cf853b83e888a629de781c467",
+      "run_id": 48016951334,
+      "job_id": 147308217154,
+      "artifact_id": 16147539577,
+      "zip_sha256": "a8ed9f75c95ea5523d99b9d3f0454c63a88a1d06376a529c3286ac41ed0cccdd"
+    },
+    {
+      "name": "chromium-browser-e2e",
+      "source_commit": "c588f2e3f48b911cf853b83e888a629de781c467",
+      "run_id": 48016951308,
+      "job_id": 147308216832,
+      "artifact_id": 16147044397,
+      "zip_sha256": "c2376994f81b4df3f84475d47d66ae293b1bbcb97830ec72bbd70a3104e12d5e",
+      "tests_passed": 1,
+      "tests_failed": 0,
+      "mode": "REAL_CHROMIUM_BROWSER",
+      "deployment_verified": false
+    }
+  ],
+  "findings": {
+    "SW-001": {
+      "status": "OPEN",
+      "proof_capability": "EXPLICITLY_UNAVAILABLE",
+      "regression": "PENDING",
+      "independent_review": "PENDING",
+      "human_disposition": "PENDING"
+    },
+    "SW-002": {
+      "status": "OPEN",
+      "patch_commit": "a9ad8ac938f91f4b8b609b5151415d29991e46c6",
+      "regression_commit": "6b727707b463e84598d70a928b20b61b93e60ee8",
+      "workflow_path_filter_commit": "e7b8edbae4af7ecf4b8bad2053f0338a6cb56603",
+      "node_tests_passed": 16,
+      "remaining": [
+        "mock market executor",
+        "local market exporter disposition",
+        "deployment state unknown"
+      ],
+      "independent_review": "PENDING",
+      "human_disposition": "PENDING"
+    },
+    "SW-003": {
+      "status": "OPEN",
+      "patch_commit": "b523a38cebedde7c61a7b4536499ccc21294f1f0",
+      "regression_commit": "c41e1277c32115b7a9a7a68a9b124573c4464965",
+      "node_tests_passed": 16,
+      "independent_review": "PENDING",
+      "human_disposition": "PENDING"
+    },
+    "SW-004": {
+      "status": "OPEN",
+      "resolver_patch_commit": "6445da91eff77134f2969ac01ed613b8d45d4654",
+      "resolver_test_commit": "567dab5f0cbdb05b367c665359b285baafc36859",
+      "unresolved_local_imports": 3,
+      "javascript_ast_audit": "NOT_IMPLEMENTED",
+      "independent_review": "PENDING",
+      "human_disposition": "PENDING"
+    },
+    "SW-005": {
+      "status": "OPEN",
+      "test_commit": "8b10804017a7d235d642a24edd2be3308c7645e1",
+      "workflow_commit": "c588f2e3f48b911cf853b83e888a629de781c467",
+      "chromium_tests_passed": 1,
+      "deployment_verified": false,
+      "independent_review": "PENDING",
+      "human_disposition": "PENDING"
+    },
+    "SW-006": {
+      "status": "OPEN",
+      "historical_register_preserved": true,
+      "final_v2_ready": false,
+      "independent_review": "PENDING",
+      "human_disposition": "PENDING"
+    }
+  },
+  "global": {
+    "scientific_claim_promotion": "NOT_AUTHORIZED",
+    "confirmatory_analysis": "NOT_AUTHORIZED",
+    "human_data_collection": "NOT_AUTHORIZED",
+    "main_modification": "NOT_AUTHORIZED"
+  }
+}
