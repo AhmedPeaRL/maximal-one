@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""Bounded lexical and Python-AST inventory for retired market executor references."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import re
+import subprocess
+from pathlib import Path
+
+SCHEMA = "HCM_MARKET_RESIDUE_REFERENCE_AUDIT_V1"
+
+EXCLUDED_AUDIT_FILES = {
+    "scripts/audit_market_residue_references.py",
+    "tests/test_market_residue_reference_audit.py",
+    ".github/workflows/market-residue-reference-audit-review-v1.yml",
+}
+
+PATTERNS = [
+    (
+        "executor_path",
+        re.compile(r"scripts[\\/]+market_executor\.py", re.IGNORECASE),
+    ),
+    (
+        "executor_identifier",
+        re.compile(r"\bmarket_executor\b", re.IGNORECASE),
+    ),
+    (
+        "simulate_upload_function",
+        re.compile(r"\bsimulate_market_upload\b", re.IGNORECASE),
+    ),
+    (
+        "execution_log_reference",
+        re.compile(r"\bmarket_execution_log\.json\b", re.IGNORECASE),
+    ),
+    (
+        "uploaded_status",
+        re.compile(
+            r"""(?:["']status["']\s*:\s*["']uploaded["']|
+                 \bstatus\s*=\s*["']uploaded["'])""",
+            re.IGNORECASE | re.VERBOSE,
+        ),
+    ),
+    (
+        "market_upload_language",
+        re.compile(
+            r"\b(?:mock|simulat(?:e|ed|ing))\s+(?:market\s+)?upload\b",
+            re.IGNORECASE,
+        ),
+    ),
+]
+
+PROCESS_CALLS = {
+    "run",
+    "Popen",
+    "system",
+    "check_call",
+    "check_output",
+}
+
+
+def scan_text(text: str) -> list[dict]:
+    hits = []
+
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        for label, pattern in PATTERNS:
+            if pattern.search(line):
+                hits.append({
+                    "kind": "lexical_reference",
+                    "term": label,
+                    "line": line_number,
+                    "excerpt": line.strip()[:300],
+                })
+
+    return hits
+
+
+def dotted_name(node: ast.AST) -> str:
+    parts = []
+
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+
+    return ".".join(reversed(parts))
+
+
+def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        return [], f"line {exc.lineno}: {exc.msg}"
+
+    hits = []
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if "market_executor" in alias.name.lower():
+                    hits.append({
+                        "kind": "python_ast_import",
+                        "line": node.lineno,
+                        "target": alias.name,
+                    })
+
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+
+            if "market_executor" in module.lower():
+                hits.append({
+                    "kind": "python_ast_import_from",
+                    "line": node.lineno,
+                    "target": module,
+                })
+
+        elif isinstance(node, ast.Call):
+            name = dotted_name(node.func)
+            leaf = name.rsplit(".", 1)[-1]
+
+            if leaf == "simulate_market_upload":
+                hits.append({
+                    "kind": "python_ast_function_call",
+                    "line": node.lineno,
+                    "target": name,
+                })
+
+            if leaf in PROCESS_CALLS:
+                constants = [
+                    item.value
+                    for item in ast.walk(node)
+                    if isinstance(item, ast.Constant)
+                    and isinstance(item.value, str)
+                ]
+
+                joined = " ".join(constants).lower()
+
+                if (
+                    "market_executor" in joined
+                    or "simulate_market_upload" in joined
+                ):
+                    hits.append({
+                        "kind": "python_ast_process_dispatch",
+                        "line": node.lineno,
+                        "target": name,
+                        "string_arguments": constants,
+                    })
+
+    return hits, None
+
+
+def build_report(repo_root: Path) -> dict:
+    tracked_result = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=repo_root,
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    tracked = tracked_result.stdout.decode(
+        "utf-8",
+        errors="strict",
+    ).split("\0")
+
+    paths = sorted(
+        path
+        for path in tracked
+        if path and path not in EXCLUDED_AUDIT_FILES
+    )
+
+    hits = []
+    read_errors = []
+    parse_errors = []
+    scanned = 0
+
+    for relative in paths:
+        path = repo_root / relative
+
+        if "market_executor" in relative.lower():
+            hits.append({
+                "path": relative,
+                "kind": "tracked_path_reference",
+                "term": "executor_identifier",
+                "line": 0,
+                "excerpt": relative,
+            })
+
+        if "market_execution_log" in relative.lower():
+            hits.append({
+                "path": relative,
+                "kind": "tracked_path_reference",
+                "term": "execution_log_reference",
+                "line": 0,
+                "excerpt": relative,
+            })
+
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            read_errors.append({
+                "path": relative,
+                "error": str(exc),
+            })
+            continue
+
+        try:
+            content = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+
+        scanned += 1
+
+        for item in scan_text(content):
+            hits.append({
+                "path": relative,
+                **item,
+            })
+
+        if relative.endswith(".py"):
+            ast_hits, parse_error = scan_python_ast(content)
+
+            for item in ast_hits:
+                hits.append({
+                    "path": relative,
+                    **item,
+                })
+
+            if parse_error:
+                parse_errors.append({
+                    "path": relative,
+                    "error": parse_error,
+                })
+
+    hits.sort(
+        key=lambda item: (
+            item.get("path", ""),
+            item.get("line", 0),
+            item.get("kind", ""),
+            item.get("term", item.get("target", "")),
+        )
+    )
+
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo_root,
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ).stdout.strip()
+
+    return {
+        "schema": SCHEMA,
+        "source_commit": commit,
+        "analysis_mode": (
+            "TRACKED_FILE_LEXICAL_SCAN_PLUS_PYTHON_AST_CALLSITE_SCAN"
+        ),
+        "status": (
+            "REVIEW_REQUIRED"
+            if hits or read_errors or parse_errors
+            else "NO_MATCHES_FOUND_WITHIN_DECLARED_SCOPE"
+        ),
+        "tracked_files_considered": len(paths),
+        "utf8_text_files_scanned": scanned,
+        "audit_files_excluded_to_avoid_self_matches": sorted(
+            EXCLUDED_AUDIT_FILES
+        ),
+        "hits": hits,
+        "read_errors": read_errors,
+        "python_parse_errors": parse_errors,
+        "limitations": [
+            "The lexical scan covers UTF-8 text in Git-tracked files only; binary files are skipped.",
+            "The Python AST scan identifies literal imports, named function calls, and literal subprocess dispatch arguments; it does not resolve reflection, computed strings, dynamic imports, or runtime-generated commands.",
+            "JavaScript is scanned lexically, not with an ECMAScript AST; aliases, computed properties, bundlers, and indirect dispatch may remain unresolved.",
+            "Documentation and historical references are findings for manual classification, not proof of executable call sites.",
+            "A zero-hit result would mean no matching reference was found within this bounded scan, not proof that execution is impossible.",
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument("--repo-root", default=".")
+    parser.add_argument(
+        "--output",
+        default="artifacts/market_residue_reference_audit_v1.json",
+    )
+
+    args = parser.parse_args()
+
+    root = Path(args.repo_root).resolve()
+    report = build_report(root)
+
+    output = root / args.output
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    output.write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+    print(json.dumps({
+        "source_commit": report["source_commit"],
+        "status": report["status"],
+        "tracked_files_considered": report["tracked_files_considered"],
+        "utf8_text_files_scanned": report["utf8_text_files_scanned"],
+        "hit_count": len(report["hits"]),
+        "read_errors": len(report["read_errors"]),
+        "python_parse_errors": len(report["python_parse_errors"]),
+        "output": str(output.relative_to(root)),
+    }, indent=2))
+
+    if report["read_errors"] or report["python_parse_errors"]:
+        return 2
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
