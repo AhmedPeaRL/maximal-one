@@ -1,3 +1,5 @@
+import { computeTemporalPresence } from "./temporal-model.js";
+
 async function fetchWitnessEvents() {
   const response = await fetch(
     "https://api.github.com/repos/AhmedPeaRL/maximal-one/issues?state=all&per_page=50"
@@ -18,10 +20,12 @@ function parseWitnessBody(body) {
   lines.forEach(line => {
     if (line.startsWith("id:")) {
       event.id = line.replace("id:", "").trim();
-    } 
+    }
+
     if (line.startsWith("timestamp:")) {
       event.timestamp = Number(line.replace("timestamp:", "").trim());
     }
+
     if (line.startsWith("weight:")) {
       event.weight = Number(line.replace("weight:", "").trim());
     }
@@ -32,5 +36,7 @@ function parseWitnessBody(body) {
 
 async function recomputeStateFromWitness() {
   const events = await fetchWitnessEvents();
- return computeTemporalPresence(events);
+  return computeTemporalPresence(events);
 }
+
+export { computeTemporalPresence };                                  
