@@ -1,8 +1,18 @@
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.audit_market_residue_references import (
     scan_python_ast,
     scan_text,
+)
+
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+RETIRED_EXECUTOR = (
+    REPOSITORY_ROOT / "scripts" / "market_executor.py"
 )
 
 
@@ -71,6 +81,50 @@ def export_artifact(data):
         self.assertEqual(hits, [])
         self.assertTrue(error)
 
+    def test_retired_executor_fails_closed_without_side_effects(self):
+        self.assertTrue(RETIRED_EXECUTOR.is_file())
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(RETIRED_EXECUTOR),
+                ],
+                cwd=temporary_directory,
+                text=True,
+                capture_output=True,
+                timeout=5,
+                check=False,
+            )
+
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("DISABLED", result.stderr)
+
+            generated_files = list(
+                Path(temporary_directory).rglob("*")
+            )
+
+            self.assertEqual(generated_files, [])
+
+    def test_retired_executor_has_no_upload_or_log_implementation(self):
+        source = RETIRED_EXECUTOR.read_text(
+            encoding="utf-8"
+        )
+
+        forbidden_fragments = (
+            "simulate_market_upload",
+            '"status": "uploaded"',
+            "market_execution_log.json",
+            "urlopen",
+            "requests.",
+            "socket.",
+        )
+
+        for fragment in forbidden_fragments:
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, source)
+
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
