@@ -7,6 +7,7 @@ on:
     paths:
       - "index.html"
       - "core/**"
+      - "netlify/functions/**"
       - "tests/browser_runtime_contract.test.mjs"
       - "tests/core_fail_closed_contract.test.mjs"
       - ".github/workflows/browser-runtime-assurance-review-v1.yml"
