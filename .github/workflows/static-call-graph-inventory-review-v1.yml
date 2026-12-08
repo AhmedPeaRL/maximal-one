@@ -65,6 +65,70 @@ jobs:
             tests.test_javascript_static_surface_inventory_v1 \
             -v
 
+      - name: Install and verify pinned Acorn parser
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          node --version
+          npm --version
+
+          npm install \
+            --no-save \
+            --package-lock=false \
+            --ignore-scripts \
+            --no-audit \
+            --no-fund \
+            acorn@8.19.0
+
+          node --input-type=module -e '
+          import { version } from "acorn";
+          if (version !== "8.19.0") {
+            throw new Error(`Unexpected Acorn version: ${version}`);
+          }
+          console.log(`Verified Acorn ${version}`);
+          '
+
+      - name: Run JavaScript AST import-export regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/javascript_ast_import_export_audit_v1.test.mjs
+
+      - name: Generate exact-commit JavaScript AST import-export audit
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          node scripts/javascript_ast_import_export_audit_v1.mjs \
+            --expected-sha "$EXPECTED_SHA"
+
+          test -s artifacts/javascript_ast_import_export_audit_v1.json
+          test -s artifacts/javascript_ast_import_export_audit_v1.md
+
+          python -c '
+          import json
+          import os
+
+          with open(
+              "artifacts/javascript_ast_import_export_audit_v1.json",
+              encoding="utf-8"
+          ) as handle:
+              report = json.load(handle)
+
+          assert report["source_commit"] == os.environ["EXPECTED_SHA"]
+          assert report["parser"]["name"] == "acorn"
+          assert report["parser"]["version"] == "8.19.0"
+          assert report["parse_failures"] == []
+
+          print("Exact source commit:", report["source_commit"])
+          print("AST audit status:", report["status"])
+          print("Unresolved local imports:", len(report["unresolved_local_imports"]))
+          print("Missing named exports:", len(report["missing_named_exports"]))
+          '
+
       - name: Run output-dir contract regression tests
         shell: bash
         run: |
@@ -110,5 +174,7 @@ jobs:
             artifacts/static_call_graph_inventory_v1.md
             artifacts/javascript_static_surface_inventory_v1.json
             artifacts/javascript_static_surface_inventory_v1.md
+            artifacts/javascript_ast_import_export_audit_v1.json
+            artifacts/javascript_ast_import_export_audit_v1.md
           if-no-files-found: warn
           retention-days: 90
