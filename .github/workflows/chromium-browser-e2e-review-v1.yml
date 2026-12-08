@@ -1,0 +1,81 @@
+name: Chromium Browser E2E (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "index.html"
+      - "core/**"
+      - "public/**"
+      - "tests/chromium_browser_e2e.test.mjs"
+      - ".github/workflows/chromium-browser-e2e-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium-e2e-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  chromium-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Install pinned Playwright
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          npm install \
+            --no-save \
+            --package-lock=false \
+            --ignore-scripts \
+            playwright@1.57.0
+
+      - name: Install Chromium and system dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium
+
+      - name: Run real Chromium browser test
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/chromium_browser_e2e.test.mjs
+
+      - name: Upload Chromium evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: chromium-browser-e2e-${{ github.run_id }}
+          path: artifacts/chromium_browser_e2e_v1.json
+          if-no-files-found: warn
+          retention-days: 90
