@@ -210,6 +210,21 @@ test("temporal simulation imports resolve and expected exports exist", async () 
   );
 
   assert.equal(typeof state.computeTemporalPresence, "function");
+  
+  const temporalEvents = [
+    { id: "first", timestamp: 0, weight: 1 },
+    { id: "second", timestamp: 1000, weight: 1 }
+  ];
+
+  const expectedTemporalPresence = 1 + Math.exp(-0.001);
+
+  assert.ok(
+    Math.abs(
+      state.computeTemporalPresence(temporalEvents, 0.001) -
+        expectedTemporalPresence
+    ) < 1e-12
+  );
+  
   assert.equal(typeof stats.steadyState, "function");
   assert.equal(typeof simulation.runMonteCarlo, "function");
 
