@@ -1,3 +1,8 @@
+/**
+ * Events must be ordered by nondecreasing timestamp.
+ * Timestamps are finite numbers expressed in milliseconds.
+ * The temporal kernel rejects invalid ordering and malformed events.
+ */
 import { computeTemporalPresence } from "../kernel/temporal-model.js";
 
 export function stabilityMap(events) {
