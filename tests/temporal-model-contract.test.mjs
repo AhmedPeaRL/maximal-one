@@ -9,6 +9,17 @@ import {
   runMonteCarlo
 } from "../core-scientific/simulation/monte-carlo.js";
 
+import {
+  sensitivityScan
+} from "../core-scientific/validation/sensitivity.js";
+
+import {
+  stabilityMap
+} from "../core-scientific/validation/stability-map.js";
+
+import {
+  runFalsification
+} from "../core-scientific/validation/falsification.js";
 
 test("preserves the established recurrence for valid chronological events", () => {
   const events = [
@@ -169,4 +180,54 @@ test("Monte Carlo rejects nonfinite lambda", () => {
     () => runMonteCarlo(1, Infinity),
     /Monte Carlo lambda must be a finite positive number/
   );
+});
+
+
+const descendingEvents = () => [
+  { timestamp: 1000, weight: 1 },
+  { timestamp: 0, weight: 1 }
+];
+
+test("sensitivityScan rejects nonchronological events", () => {
+  assert.throws(
+    () => sensitivityScan(descendingEvents()),
+    RangeError
+  );
+});
+
+test("stabilityMap rejects nonchronological events", () => {
+  assert.throws(
+    () => stabilityMap(descendingEvents()),
+    RangeError
+  );
+});
+
+test("runFalsification rejects nonchronological events", () => {
+  assert.throws(
+    () => runFalsification(descendingEvents()),
+    RangeError
+  );
+});
+
+test("Monte Carlo uses the same lambda for generation and recurrence", () => {
+  const originalRandom = Math.random;
+
+  Math.random = () => Math.exp(-1);
+
+  try {
+    const [result] = runMonteCarlo(1, 0.002);
+
+    const expected =
+      (1 - Math.exp(-500)) /
+      (1 - Math.exp(-1));
+
+    assert.ok(
+      Math.abs(result.simulated - expected) < 1e-12
+    );
+
+    assert.ok(Number.isFinite(result.theoretical));
+    assert.ok(Number.isFinite(result.error));
+  } finally {
+    Math.random = originalRandom;
+  }
 });
