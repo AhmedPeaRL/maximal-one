@@ -1,0 +1,61 @@
+name: Temporal Input Contract (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "core-scientific/kernel/temporal-model.js"
+      - "core-scientific/simulation/monte-carlo.js"
+      - "tests/temporal-model-contract.test.mjs"
+      - ".github/workflows/temporal-input-contract-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: temporal-input-contract-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  temporal-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Run temporal input contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          node --test \
+            tests/temporal-model-contract.test.mjs
