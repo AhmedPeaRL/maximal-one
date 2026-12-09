@@ -1,0 +1,31 @@
+name: Container Security Assurance (Review Only)
+
+run-name: "Container security / ${{ github.ref_name }}"
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "requirements-lock.txt"
+      - "security/**"
+      - ".github/workflows/container-cli-smoke-review.yml"
+      - ".github/workflows/container-security-review-v2.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-security-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  container-security:
+    name: Exact-commit isolated container security review
+    uses: ./.github/workflows/container-cli-smoke-review.yml
+    with:
+      review_only: true
+    permissions:
+      contents: read
