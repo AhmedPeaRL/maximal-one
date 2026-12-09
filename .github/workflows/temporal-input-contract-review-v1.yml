@@ -9,6 +9,7 @@ on:
       - "core-scientific/simulation/monte-carlo.js"
       - "tests/temporal-model-contract.test.mjs"
       - ".github/workflows/temporal-input-contract-review-v1.yml"
+      - " review/dispositions/<FINDING_ID>_HUMAN_DISPOSITION_V1.md"
 
 permissions:
   contents: read
