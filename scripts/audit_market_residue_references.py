@@ -52,7 +52,11 @@ PATTERNS = [
     ),
     (
         "market_exporter_path",
-        re.compile(r"(?:^|[\\\\/])core[\\\\/]market_exporter\\.js", re.IGNORECASE),
+        re.compile(
+            r"(?<![A-Za-z0-9_])core[\\/]+market_exporter\.js"
+            r"(?![A-Za-z0-9_.-])",
+            re.IGNORECASE,
+        ),
     ),
     (
         "market_exporter_identifier",
@@ -115,31 +119,52 @@ def classify_reference(path: str, line: str) -> str:
     if suffix in {".md", ".rst", ".txt"}:
         return "historical_documentation"
 
-    if re.search(
+    dynamic_pattern = re.compile(
         r"\bimport\s*\(\s*(?![\"'])|"
         r"\brequire\s*\(\s*(?![\"'])|"
-        r"\beval\s*\(|"
+        r"\b(?:eval|Function)\s*\(|"
         r"\bgetattr\s*\(",
-        line,
         re.IGNORECASE,
-    ):
+    )
+
+    if dynamic_pattern.search(line):
         return "dynamic_references"
 
-    if re.search(
+    static_pattern = re.compile(
         r"^\s*(?:"
-        r"import\b.*\bfrom\b|"
-        r"export\b.*\bfrom\b|"
-        r"export\s*\*\s*from|"
-        r"(?:const|let|var)\s+\w+\s*=\s*require\s*\("
+        r"from\s+[\w.]+\s+import\b|"
+        r"import\s+(?!\()|"
+        r"export\s+(?:\*|\{).*?\s+from\b|"
+        r"\brequire\s*\(\s*[\"']"
         r")",
-        line,
-    ):
+        re.IGNORECASE,
+    )
+
+    if static_pattern.search(line):
         return "static_imports_reexports"
 
     if suffix in {".py", ".js", ".mjs", ".cjs"}:
         return "executable_source_references"
 
     return "other_tracked_artifacts"
+
+
+def classify_ast_reference(item: dict, path: str) -> str:
+    kind = item.get("kind", "")
+
+    if kind in {
+        "python_ast_import",
+        "python_ast_import_from",
+    }:
+        return "static_imports_reexports"
+
+    if kind in {
+        "python_ast_function_call",
+        "python_ast_process_dispatch",
+    }:
+        return "executable_source_references"
+
+    return classify_reference(path, item.get("target", ""))
 
 
 def dotted_name(node: ast.AST) -> str:
@@ -250,6 +275,7 @@ def build_report(repo_root: Path) -> dict:
             hits.append({
                 "path": relative,
                 "kind": "tracked_path_reference",
+                "reference_class": classify_reference(relative, relative),
                 "term": "executor_identifier",
                 "line": 0,
                 "excerpt": relative,
@@ -259,6 +285,7 @@ def build_report(repo_root: Path) -> dict:
             hits.append({
                 "path": relative,
                 "kind": "tracked_path_reference",
+                "reference_class": classify_reference(relative, relative),
                 "term": "execution_log_reference",
                 "line": 0,
                 "excerpt": relative,
@@ -293,6 +320,10 @@ def build_report(repo_root: Path) -> dict:
                 hits.append({
                     "path": relative,
                     **item,
+                    "reference_class": classify_ast_reference(
+                        item,
+                        relative,
+                    ),
                 })
 
             if parse_error:
