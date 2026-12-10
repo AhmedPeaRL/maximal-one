@@ -167,6 +167,10 @@ def classify_reference(path: str, line: str) -> str:
     if suffix in {".md", ".rst", ".txt"}:
         return "historical_documentation"
 
+    # Serialized evidence is data, not executable dynamic dispatch.
+    if suffix in {".json", ".csv"}:
+        return "other_tracked_artifacts"
+
     dynamic_pattern = re.compile(
         r"\bimport\s*\(|"
         r"\brequire\s*\(\s*(?![\"'])|"
