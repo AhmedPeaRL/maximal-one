@@ -167,7 +167,6 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
             for alias in node.names:
                 if "market_executor" in alias.name.lower():
                     hits.append({
-                        "reference_class": classify_reference(path, line),
                         "kind": "python_ast_import",
                         "line": node.lineno,
                         "target": alias.name,
@@ -178,7 +177,6 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
 
             if "market_executor" in module.lower():
                 hits.append({
-                    "reference_class": classify_reference(path, line),
                     "kind": "python_ast_import_from",
                     "line": node.lineno,
                     "target": module,
@@ -190,7 +188,6 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
 
             if leaf == "simulate_market_upload":
                 hits.append({
-                    "reference_class": classify_reference(path, line),
                     "kind": "python_ast_function_call",
                     "line": node.lineno,
                     "target": name,
@@ -211,7 +208,6 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
                     or "simulate_market_upload" in joined
                 ):
                     hits.append({
-                        "reference_class": classify_reference(path, line),
                         "kind": "python_ast_process_dispatch",
                         "line": node.lineno,
                         "target": name,
