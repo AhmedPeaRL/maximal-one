@@ -257,7 +257,6 @@ def build_report(repo_root: Path) -> dict:
 
         if "market_execution_log" in relative.lower():
             hits.append({
-                "reference_class": classify_reference(path, line),
                 "path": relative,
                 "kind": "tracked_path_reference",
                 "term": "execution_log_reference",
