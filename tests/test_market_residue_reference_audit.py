@@ -7,6 +7,7 @@ from pathlib import Path
 from scripts.audit_market_residue_references import (
     scan_python_ast,
     scan_text,
+    classify_reference,
 )
 
 
@@ -107,6 +108,65 @@ def export_artifact(data):
 
             self.assertEqual(generated_files, [])
 
+    def test_detects_market_exporter_and_output_paths(self):
+        source = '''
+import { exportMarketSignal } from "./market_exporter.js";
+const input = "./public/extracted_signal.json";
+const output = "./public/market_ready_signal.json";
+'''
+
+        labels = {
+            hit["term"]
+            for hit in scan_text(source, "core/example.js")
+        }
+
+        self.assertIn("market_exporter_identifier", labels)
+        self.assertIn("export_market_signal_function", labels)
+        self.assertIn("extracted_signal_path", labels)
+        self.assertIn("market_ready_signal_path", labels)
+
+    def test_classifies_static_imports_and_reexports(self):
+        line = 'export { exportMarketSignal } from "./market_exporter.js";'
+
+        self.assertEqual(
+            classify_reference("core/index.js", line),
+            "static_imports_reexports",
+        )
+
+    def test_classifies_dynamic_references(self):
+        line = 'const module = await import(moduleName);'
+
+        self.assertEqual(
+            classify_reference("core/loader.js", line),
+            "dynamic_references",
+        )
+
+    def test_classifies_executable_source(self):
+        self.assertEqual(
+            classify_reference(
+                "core/market_exporter.js",
+                "export function exportMarketSignal() {}",
+            ),
+            "executable_source_references",
+        )
+
+    def test_classifies_documentation_and_fixtures(self):
+        self.assertEqual(
+            classify_reference(
+                "review/history.md",
+                "market exporter was retired",
+            ),
+            "historical_documentation",
+        )
+
+        self.assertEqual(
+            classify_reference(
+                "tests/market_fixture.py",
+                "exportMarketSignal",
+            ),
+            "test_fixtures",
+            )
+        
     def test_retired_executor_has_no_upload_or_log_implementation(self):
         source = RETIRED_EXECUTOR.read_text(
             encoding="utf-8"
