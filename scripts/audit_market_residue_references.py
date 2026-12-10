@@ -81,6 +81,25 @@ PATTERNS = [
             re.IGNORECASE,
         ),
     ),
+    (
+        "market_harness_module",
+        re.compile(r"\bmarket_harness\b", re.IGNORECASE),
+    ),
+    (
+        "signal_extractor_module",
+        re.compile(r"\bsignal_extractor\b", re.IGNORECASE),
+    ),
+    (
+        "market_decision_path",
+        re.compile(
+            r"\bpublic[\\/]+market_decision\.json\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "market_hint_identifier",
+        re.compile(r"\bmarket_hint\b", re.IGNORECASE),
+    ),
 ]
 
 PROCESS_CALLS = {
