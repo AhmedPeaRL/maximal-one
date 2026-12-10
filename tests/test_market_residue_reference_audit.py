@@ -237,6 +237,57 @@ const output = "./public/market_ready_signal.json";
             ),
             "other_tracked_artifacts",
         )
+    
+    def test_python_ast_detects_market_exporter_import_and_call(self):
+        source = """
+from core.market_exporter import exportMarketSignal
+exportMarketSignal()
+"""
+
+        hits, error = scan_python_ast(source)
+
+        self.assertIsNone(error)
+
+        kinds = {hit["kind"] for hit in hits}
+
+        self.assertIn("python_ast_import_from", kinds)
+        self.assertIn("python_ast_function_call", kinds)
+
+    def test_python_ast_detects_dynamic_market_references(self):
+        source = """
+import importlib
+
+module = importlib.import_module(
+    "core.market_exporter"
+)
+
+getattr(module, "exportMarketSignal")
+"""
+
+        hits, error = scan_python_ast(source)
+
+        self.assertIsNone(error)
+
+        kinds = {hit["kind"] for hit in hits}
+
+        self.assertIn("python_ast_dynamic_import", kinds)
+        self.assertIn("python_ast_dynamic_reference", kinds)
+
+    def test_literal_javascript_dynamic_import_is_classified(self):
+        source = (
+            'const module = await import("./market_exporter.js");'
+        )
+
+        hits = scan_text(source, "core/loader.js")
+
+        self.assertTrue(hits)
+
+        self.assertTrue(
+            all(
+                hit["reference_class"] == "dynamic_references"
+                for hit in hits
+            )
+        )
         
     def test_retired_executor_has_no_upload_or_log_implementation(self):
         source = RETIRED_EXECUTOR.read_text(
