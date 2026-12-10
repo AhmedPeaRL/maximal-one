@@ -288,7 +288,25 @@ getattr(module, "exportMarketSignal")
                 for hit in hits
             )
         )
-        
+    
+    def test_detects_market_harness_and_signal_extractor_references(self):
+        source = """
+from analysis.market_harness import main
+from analysis.signal_extractor import extract_signal
+OUTPUT_PATH = "public/market_decision.json"
+market_hint = "exploratory pattern"
+"""
+
+        labels = {
+            hit["term"]
+            for hit in scan_text(source, "analysis/example.py")
+        }
+
+        self.assertIn("market_harness_module", labels)
+        self.assertIn("signal_extractor_module", labels)
+        self.assertIn("market_decision_path", labels)
+        self.assertIn("market_hint_identifier", labels)
+    
     def test_retired_executor_has_no_upload_or_log_implementation(self):
         source = RETIRED_EXECUTOR.read_text(
             encoding="utf-8"
