@@ -9,6 +9,7 @@ from scripts.audit_market_residue_references import (
     scan_text,
     classify_reference,
     classify_ast_reference,
+    build_report,
 )
 
 
@@ -364,6 +365,59 @@ hint = build_market_hint(truth)
         for fragment in forbidden_fragments:
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, source)
+
+    def test_retired_market_modules_are_absent(self):
+        retired_paths = (
+            "analysis/market_decision_engine.py",
+            "analysis/market_harness.py",
+            "analysis/signal_extractor.py",
+            "core/market_exporter.js",
+        )
+
+        for relative_path in retired_paths:
+            with self.subTest(path=relative_path):
+                self.assertFalse(
+                    (REPOSITORY_ROOT / relative_path).exists(),
+                    f"Retired module still exists: {relative_path}",
+                )
+
+    def test_no_active_market_module_consumers_or_workflow_references(self):
+        report = build_report(REPOSITORY_ROOT)
+
+        retired_terms = {
+            "market_decision_engine_module",
+            "market_decision_engine_path",
+            "market_harness_module",
+            "market_harness_path",
+            "signal_extractor_module",
+            "signal_extractor_path",
+            "build_market_hint_function",
+            "market_hint_identifier",
+            "market_decision_path",
+            "market_exporter_path",
+            "market_exporter_identifier",
+            "export_market_signal_function",
+            "extracted_signal_path",
+            "market_ready_signal_path",
+        }
+
+        active_references = [
+            hit
+            for hit in report["hits"]
+            if hit.get("reference_class")
+            == "executable_source_references"
+            and hit.get("term") in retired_terms
+        ]
+
+        self.assertEqual(active_references, [])
+
+        workflow_references = [
+            hit
+            for hit in report["hits"]
+            if hit.get("path", "").startswith(".github/workflows/")
+        ]
+
+        self.assertEqual(workflow_references, [])
 
 
 if __name__ == "__main__":
