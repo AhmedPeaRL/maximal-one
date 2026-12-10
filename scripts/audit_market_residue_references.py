@@ -50,6 +50,33 @@ PATTERNS = [
             re.IGNORECASE,
         ),
     ),
+    (
+        "market_exporter_path",
+        re.compile(r"(?:^|[\\\\/])core[\\\\/]market_exporter\\.js", re.IGNORECASE),
+    ),
+    (
+        "market_exporter_identifier",
+        re.compile(r"\bmarket_exporter\b", re.IGNORECASE),
+    ),
+    (
+        "export_market_signal_function",
+        re.compile(r"\bexportMarketSignal\b"),
+    ),
+    (
+        "extracted_signal_path",
+        re.compile(r"\bpublic[\\\\/]extracted_signal\.json\b", re.IGNORECASE),
+    ),
+    (
+        "market_ready_signal_path",
+        re.compile(r"\bpublic[\\\\/]market_ready_signal\.json\b", re.IGNORECASE),
+    ),
+    (
+        "market_export_language",
+        re.compile(
+            r"\b(?:export|format|prepare|publish)\s+(?:a\s+)?market\s+signal\b",
+            re.IGNORECASE,
+        ),
+    ),
 ]
 
 PROCESS_CALLS = {
@@ -61,7 +88,7 @@ PROCESS_CALLS = {
 }
 
 
-def scan_text(text: str) -> list[dict]:
+def scan_text(text: str, path: str = "") -> list[dict]:
     hits = []
 
     for line_number, line in enumerate(text.splitlines(), start=1):
@@ -75,6 +102,43 @@ def scan_text(text: str) -> list[dict]:
                 })
 
     return hits
+
+
+def classify_reference(path: str, line: str) -> str:
+    normalized = path.replace("\\", "/").lower()
+    suffix = Path(normalized).suffix.lower()
+
+    if normalized.startswith("tests/") or "/tests/" in normalized:
+        return "test_fixtures"
+
+    if suffix in {".md", ".rst", ".txt"}:
+        return "historical_documentation"
+
+    if re.search(
+        r"\bimport\s*\(\s*(?![\"'])|"
+        r"\brequire\s*\(\s*(?![\"'])|"
+        r"\beval\s*\(|"
+        r"\bgetattr\s*\(",
+        line,
+        re.IGNORECASE,
+    ):
+        return "dynamic_references"
+
+    if re.search(
+        r"^\s*(?:"
+        r"import\b.*\bfrom\b|"
+        r"export\b.*\bfrom\b|"
+        r"export\s*\*\s*from|"
+        r"(?:const|let|var)\s+\w+\s*=\s*require\s*\("
+        r")",
+        line,
+    ):
+        return "static_imports_reexports"
+
+    if suffix in {".py", ".js", ".mjs", ".cjs"}:
+        return "executable_source_references"
+
+    return "other_tracked_artifacts"
 
 
 def dotted_name(node: ast.AST) -> str:
@@ -103,6 +167,7 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
             for alias in node.names:
                 if "market_executor" in alias.name.lower():
                     hits.append({
+                        "reference_class": classify_reference(path, line),
                         "kind": "python_ast_import",
                         "line": node.lineno,
                         "target": alias.name,
@@ -113,6 +178,7 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
 
             if "market_executor" in module.lower():
                 hits.append({
+                    "reference_class": classify_reference(path, line),
                     "kind": "python_ast_import_from",
                     "line": node.lineno,
                     "target": module,
@@ -124,6 +190,7 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
 
             if leaf == "simulate_market_upload":
                 hits.append({
+                    "reference_class": classify_reference(path, line),
                     "kind": "python_ast_function_call",
                     "line": node.lineno,
                     "target": name,
@@ -144,6 +211,7 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
                     or "simulate_market_upload" in joined
                 ):
                     hits.append({
+                        "reference_class": classify_reference(path, line),
                         "kind": "python_ast_process_dispatch",
                         "line": node.lineno,
                         "target": name,
@@ -183,6 +251,7 @@ def build_report(repo_root: Path) -> dict:
 
         if "market_executor" in relative.lower():
             hits.append({
+                "reference_class": classify_reference(path, line),
                 "path": relative,
                 "kind": "tracked_path_reference",
                 "term": "executor_identifier",
@@ -192,6 +261,7 @@ def build_report(repo_root: Path) -> dict:
 
         if "market_execution_log" in relative.lower():
             hits.append({
+                "reference_class": classify_reference(path, line),
                 "path": relative,
                 "kind": "tracked_path_reference",
                 "term": "execution_log_reference",
@@ -215,8 +285,9 @@ def build_report(repo_root: Path) -> dict:
 
         scanned += 1
 
-        for item in scan_text(content):
+        for item in scan_text(content, relative):
             hits.append({
+                "reference_class": classify_reference(path, line),
                 "path": relative,
                 **item,
             })
@@ -226,6 +297,7 @@ def build_report(repo_root: Path) -> dict:
 
             for item in ast_hits:
                 hits.append({
+                    "reference_class": classify_reference(path, line),
                     "path": relative,
                     **item,
                 })
@@ -244,6 +316,17 @@ def build_report(repo_root: Path) -> dict:
             item.get("term", item.get("target", "")),
         )
     )
+
+    reference_class_counts = {}
+
+    for item in hits:
+        category = item.get(
+            "reference_class",
+            "unclassified",
+        )
+        reference_class_counts[category] = (
+            reference_class_counts.get(category, 0) + 1
+        )
 
     commit = subprocess.run(
         ["git", "rev-parse", "HEAD"],
@@ -271,6 +354,7 @@ def build_report(repo_root: Path) -> dict:
             EXCLUDED_AUDIT_FILES
         ),
         "hits": hits,
+        "reference_class_counts": reference_class_counts,
         "read_errors": read_errors,
         "python_parse_errors": parse_errors,
         "limitations": [
