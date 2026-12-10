@@ -120,8 +120,10 @@ def classify_reference(path: str, line: str) -> str:
         return "historical_documentation"
 
     dynamic_pattern = re.compile(
-        r"\bimport\s*\(\s*(?![\"'])|"
+        r"\bimport\s*\(|"
         r"\brequire\s*\(\s*(?![\"'])|"
+        r"\bimportlib\.import_module\s*\(|"
+        r"\b__import__\s*\(|"
         r"\b(?:eval|Function)\s*\(|"
         r"\bgetattr\s*\(",
         re.IGNORECASE,
@@ -164,6 +166,12 @@ def classify_ast_reference(item: dict, path: str) -> str:
     }:
         return "executable_source_references"
 
+    if kind in {
+        "python_ast_dynamic_import",
+        "python_ast_dynamic_reference",
+    }:
+        return "dynamic_references"
+
     return classify_reference(path, item.get("target", ""))
 
 
@@ -180,6 +188,25 @@ def dotted_name(node: ast.AST) -> str:
     return ".".join(reversed(parts))
 
 
+def contains_market_reference(value: str) -> bool:
+    normalized = value.lower()
+
+    tokens = (
+        "market_executor",
+        "market_exporter",
+        "exportmarketsignal",
+        "export_market_signal",
+        "simulate_market_upload",
+        "market_ready_signal",
+        "market_decision",
+        "market_harness",
+        "signal_extractor",
+        "extracted_signal",
+    )
+
+    return any(token in normalized for token in tokens)
+
+
 def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
     try:
         tree = ast.parse(source)
@@ -191,48 +218,77 @@ def scan_python_ast(source: str) -> tuple[list[dict], str | None]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if "market_executor" in alias.name.lower():
+                target = alias.name
+
+                if contains_market_reference(target):
                     hits.append({
                         "kind": "python_ast_import",
                         "line": node.lineno,
-                        "target": alias.name,
+                        "target": target,
                     })
 
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
+            imported = [
+                alias.name for alias in node.names
+            ]
+            target = module + "." + ".".join(imported)
 
-            if "market_executor" in module.lower():
+            if contains_market_reference(target):
                 hits.append({
                     "kind": "python_ast_import_from",
                     "line": node.lineno,
-                    "target": module,
+                    "target": target,
                 })
 
         elif isinstance(node, ast.Call):
             name = dotted_name(node.func)
             leaf = name.rsplit(".", 1)[-1]
 
-            if leaf == "simulate_market_upload":
+            constants = [
+                item.value
+                for item in ast.walk(node)
+                if isinstance(item, ast.Constant)
+                and isinstance(item.value, str)
+            ]
+
+            joined = " ".join(constants)
+
+            if leaf in {
+                "simulate_market_upload",
+                "exportMarketSignal",
+                "export_market_signal",
+            }:
                 hits.append({
                     "kind": "python_ast_function_call",
                     "line": node.lineno,
                     "target": name,
                 })
 
+            if leaf in {
+                "import_module",
+                "__import__",
+            } and contains_market_reference(joined):
+                hits.append({
+                    "kind": "python_ast_dynamic_import",
+                    "line": node.lineno,
+                    "target": name,
+                    "string_arguments": constants,
+                })
+
+            if leaf in {
+                "getattr",
+                "eval",
+            } and contains_market_reference(joined):
+                hits.append({
+                    "kind": "python_ast_dynamic_reference",
+                    "line": node.lineno,
+                    "target": name,
+                    "string_arguments": constants,
+                })
+
             if leaf in PROCESS_CALLS:
-                constants = [
-                    item.value
-                    for item in ast.walk(node)
-                    if isinstance(item, ast.Constant)
-                    and isinstance(item.value, str)
-                ]
-
-                joined = " ".join(constants).lower()
-
-                if (
-                    "market_executor" in joined
-                    or "simulate_market_upload" in joined
-                ):
+                if contains_market_reference(joined):
                     hits.append({
                         "kind": "python_ast_process_dispatch",
                         "line": node.lineno,
