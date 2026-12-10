@@ -306,6 +306,30 @@ market_hint = "exploratory pattern"
         self.assertIn("signal_extractor_module", labels)
         self.assertIn("market_decision_path", labels)
         self.assertIn("market_hint_identifier", labels)
+
+    def test_detects_all_market_decision_module_paths(self):
+        source = """
+from analysis.market_decision_engine import main
+from analysis.market_harness import main as harness_main
+from analysis.signal_extractor import extract_signal
+
+ENGINE_PATH = "analysis/market_decision_engine.py"
+HARNESS_PATH = "analysis/market_harness.py"
+EXTRACTOR_PATH = "analysis/signal_extractor.py"
+
+hint = build_market_hint(truth)
+"""
+
+        labels = {
+            hit["term"]
+            for hit in scan_text(source, "analysis/example.py")
+        }
+
+        self.assertIn("market_decision_engine_module", labels)
+        self.assertIn("market_decision_engine_path", labels)
+        self.assertIn("market_harness_path", labels)
+        self.assertIn("signal_extractor_path", labels)
+        self.assertIn("build_market_hint_function", labels)
     
     def test_retired_executor_has_no_upload_or_log_implementation(self):
         source = RETIRED_EXECUTOR.read_text(
