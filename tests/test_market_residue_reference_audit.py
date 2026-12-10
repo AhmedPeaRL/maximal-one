@@ -372,6 +372,10 @@ hint = build_market_hint(truth)
             "analysis/market_harness.py",
             "analysis/signal_extractor.py",
             "core/market_exporter.js",
+            "analysis/archive/non_evidence/market_decision_engine.py",
+            "analysis/archive/non_evidence/market_harness.py",
+            "analysis/archive/non_evidence/signal_extractor.py",
+            "core/archive/non_evidence/market_exporter.js",
         )
 
         for relative_path in retired_paths:
