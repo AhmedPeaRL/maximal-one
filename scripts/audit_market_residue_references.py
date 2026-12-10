@@ -99,6 +99,35 @@ PATTERNS = [
     (
         "market_hint_identifier",
         re.compile(r"\bmarket_hint\b", re.IGNORECASE),
+    ),   
+    (
+        "market_decision_engine_module",
+        re.compile(r"\bmarket_decision_engine\b", re.IGNORECASE),
+    ),
+    (
+        "market_decision_engine_path",
+        re.compile(
+            r"analysis[\\/]+market_decision_engine\.py",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "market_harness_path",
+        re.compile(
+            r"analysis[\\/]+market_harness\.py",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "signal_extractor_path",
+        re.compile(
+            r"analysis[\\/]+signal_extractor\.py",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "build_market_hint_function",
+        re.compile(r"\bbuild_market_hint\b", re.IGNORECASE),
     ),
 ]
 
@@ -458,7 +487,11 @@ def build_report(repo_root: Path) -> dict:
         "python_parse_errors": parse_errors,
         "limitations": [
             "The lexical scan covers UTF-8 text in Git-tracked files only; binary files are skipped.",
-            "The Python AST scan identifies literal imports, named function calls, and literal subprocess dispatch arguments; it does not resolve reflection, computed strings, dynamic imports, or runtime-generated commands.",
+            "The Python AST scan records literal imports, named function calls, "
+            "literal importlib.import_module and __import__ targets, and selected "
+            "literal strings passed to getattr, eval, and subprocess calls. "
+            "It does not resolve computed targets, arbitrary reflection, aliases "
+            "that hide dynamic loading, or runtime-generated commands.",
             "JavaScript is scanned lexically, not with an ECMAScript AST; aliases, computed properties, bundlers, and indirect dispatch may remain unresolved.",
             "Documentation and historical references are findings for manual classification, not proof of executable call sites.",
             "A zero-hit result would mean no matching reference was found within this bounded scan, not proof that execution is impossible.",
