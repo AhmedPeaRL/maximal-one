@@ -1,0 +1,126 @@
+name: Debian Trixie Package Candidate Audit (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "Dockerfile"
+      - "security/scripts/audit_trixie_cve_*.py"
+      - ".github/workflows/debian-package-candidate-audit-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debian-candidate-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate-audit:
+    name: Read-only Debian package candidate inventory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Inspect candidates from the pinned Debian Trixie base
+        shell: bash
+        env:
+          BASE_IMAGE: python:3.11.18-slim-trixie@sha256:b701198cb708b68d9413ca67d6311bd97c9389a2c5fe4da0511fc652642366cd
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          docker pull --platform linux/amd64 "$BASE_IMAGE"
+
+          {
+            echo "source_commit=$GITHUB_SHA"
+            echo "base_image=$BASE_IMAGE"
+            echo "platform=linux/amd64"
+            echo
+          } > artifacts/debian-trixie-candidates.txt
+
+          docker run --rm \
+            --platform linux/amd64 \
+            --entrypoint /bin/sh \
+            "$BASE_IMAGE" \
+            -ec '
+              set -eu
+              echo "=== OS RELEASE ==="
+              cat /etc/os-release
+              echo
+              echo "=== APT SOURCES ==="
+              for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; do
+                if [ -f "$f" ]; then
+                  echo "--- $f"
+                  cat "$f"
+                fi
+              done
+              echo
+              echo "=== APT UPDATE ==="
+              apt-get update -o Acquire::Retries=3
+              echo
+              echo "=== PACKAGE CANDIDATES ==="
+              apt-cache policy \
+                openssl \
+                libssl3t64 \
+                libc6 \
+                libsqlite3-0 \
+                libsystemd0 \
+                libacl1 \
+                util-linux \
+                libncursesw6 \
+                ncurses-bin \
+                perl-base
+              echo
+              echo "=== AVAILABLE VERSIONS ==="
+              apt-cache madison \
+                openssl \
+                libssl3t64 \
+                libc6 \
+                libsqlite3-0 \
+                libsystemd0 \
+                libacl1 \
+                util-linux \
+                libncursesw6 \
+                ncurses-bin \
+                perl-base
+            ' >> artifacts/debian-trixie-candidates.txt
+
+          {
+            echo
+            echo "=== ARTIFACT SHA256 ==="
+            sha256sum artifacts/debian-trixie-candidates.txt
+          } >> artifacts/debian-trixie-candidates.txt
+
+          test -s artifacts/debian-trixie-candidates.txt
+
+      - name: Upload candidate inventory
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: debian-trixie-candidates-${{ github.run_id }}
+          path: artifacts/debian-trixie-candidates.txt
+          if-no-files-found: warn
+          retention-days: 90
