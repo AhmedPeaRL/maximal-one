@@ -128,6 +128,113 @@ jobs:
           sha256sum container-evidence/dpkg-query.txt container-evidence/image-identity.json \
             > container-evidence/SHA256SUMS
 
+      - name: Capture Python package inventory bound to exact image
+        shell: bash
+        env:
+          IMAGE_NAME: maximal-one-cli:${{ github.sha }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p container-evidence
+
+          IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE_NAME")"
+          SOURCE_SHA="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE_NAME")"
+
+          [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$SOURCE_SHA" = "$EXPECTED_SHA"
+
+          docker run --rm -i \
+            --network=none \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --shm-size=16m \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --user 10001:10001 \
+            --env EXPECTED_SHA="$EXPECTED_SHA" \
+            --env IMAGE_ID="$IMAGE_ID" \
+            --entrypoint python \
+            "$IMAGE_NAME" - \
+            > container-evidence/python-package-inventory.json <<'PY'
+          import importlib.metadata as metadata
+          import json
+          import os
+          import platform
+          import subprocess
+          import sys
+
+          packages = json.loads(
+              subprocess.check_output(
+                  [
+                      sys.executable,
+                      "-m",
+                      "pip",
+                      "list",
+                      "--format=json",
+                  ],
+                  text=True,
+              )
+          )
+
+          packages.sort(
+              key=lambda item: item["name"].casefold()
+          )
+
+          freeze_all = subprocess.check_output(
+              [
+                  sys.executable,
+                  "-m",
+                  "pip",
+                  "freeze",
+                  "--all",
+              ],
+              text=True,
+          ).splitlines()
+
+          report = {
+              "schema": "HCM_CONTAINER_PYTHON_PACKAGE_INVENTORY_V1",
+              "authority": "INVENTORY_ONLY",
+              "source_commit": os.environ["EXPECTED_SHA"],
+              "image_id": os.environ["IMAGE_ID"],
+              "python_version": platform.python_version(),
+              "pip_version": metadata.version("pip"),
+              "package_count": len(packages),
+              "packages": packages,
+              "freeze_all": freeze_all,
+          }
+
+          print(
+              json.dumps(
+                  report,
+                  indent=2,
+                  sort_keys=True,
+              )
+          )
+          PY
+
+          EXPECTED_SHA="$EXPECTED_SHA" IMAGE_ID="$IMAGE_ID" python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads(
+              Path(
+                  "container-evidence/python-package-inventory.json"
+              ).read_text(encoding="utf-8")
+          )
+
+          assert report["source_commit"] == os.environ["EXPECTED_SHA"]
+          assert report["image_id"] == os.environ["IMAGE_ID"]
+          assert report["package_count"] == len(report["packages"])
+          assert report["freeze_all"]
+          print("PYTHON_PACKAGE_INVENTORY_BOUND_TO_EXACT_IMAGE")
+          PY
+
+          sha256sum \
+            container-evidence/python-package-inventory.json \
+            >> container-evidence/SHA256SUMS
+
       - name: Run read-only CVE applicability inventory
         shell: bash
         env:
@@ -997,6 +1104,7 @@ jobs:
             container-evidence/storage-model.json
             container-evidence/trivy-archive.sha256
             container-evidence/trivy-version.txt
+            container-evidence/python-package-inventory.json
             trivy-image-results.json
             runtime-linkage-evidence/probe.json
             runtime-linkage-evidence/ld-debug.log
