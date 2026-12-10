@@ -99,6 +99,7 @@ def scan_text(text: str, path: str = "") -> list[dict]:
                     "term": label,
                     "line": line_number,
                     "excerpt": line.strip()[:300],
+                    "reference_class": classify_reference(path, line),
                 })
 
     return hits
@@ -247,7 +248,6 @@ def build_report(repo_root: Path) -> dict:
 
         if "market_executor" in relative.lower():
             hits.append({
-                "reference_class": classify_reference(path, line),
                 "path": relative,
                 "kind": "tracked_path_reference",
                 "term": "executor_identifier",
