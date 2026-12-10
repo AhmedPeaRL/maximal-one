@@ -330,6 +330,22 @@ hint = build_market_hint(truth)
         self.assertIn("market_harness_path", labels)
         self.assertIn("signal_extractor_path", labels)
         self.assertIn("build_market_hint_function", labels)
+
+    def test_serialized_ledgers_are_not_classified_as_dynamic_code(self):
+        line = (
+            '{"exact_matched_text":'
+            '"importlib.import_module(\\"analysis.market_harness\\")"}'
+        )
+
+        for path in (
+            "evidence/occurrence_level_manual_ledger.json",
+            "adjudication/example.csv",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    classify_reference(path, line),
+                    "other_tracked_artifacts",
+                )
     
     def test_retired_executor_has_no_upload_or_log_implementation(self):
         source = RETIRED_EXECUTOR.read_text(
