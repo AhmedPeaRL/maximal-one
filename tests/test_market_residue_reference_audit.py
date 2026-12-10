@@ -8,6 +8,7 @@ from scripts.audit_market_residue_references import (
     scan_python_ast,
     scan_text,
     classify_reference,
+    classify_ast_reference,
 )
 
 
@@ -166,6 +167,76 @@ const output = "./public/market_ready_signal.json";
             ),
             "test_fixtures",
             )
+
+    def test_detects_market_exporter_path(self):
+        source = 'const path = "core/market_exporter.js";'
+
+        labels = {
+            hit["term"]
+            for hit in scan_text(source, "docs/example.md")
+        }
+
+        self.assertIn("market_exporter_path", labels)
+
+    def test_scanned_static_reexport_is_classified(self):
+        source = 'export * from "./market_exporter.js";'
+
+        hits = scan_text(source, "core/index.js")
+
+        self.assertTrue(hits)
+        self.assertTrue(
+            all(
+                hit["reference_class"] == "static_imports_reexports"
+                for hit in hits
+            )
+        )
+
+    def test_scanned_dynamic_reference_is_classified(self):
+        source = (
+            "const module = await import(moduleName); "
+            "// market_exporter"
+        )
+
+        hits = scan_text(source, "core/loader.js")
+
+        self.assertTrue(hits)
+        self.assertTrue(
+            all(
+                hit["reference_class"] == "dynamic_references"
+                for hit in hits
+            )
+        )
+
+    def test_python_ast_import_classification(self):
+        item = {
+            "kind": "python_ast_import_from",
+            "target": "core.market_exporter",
+        }
+
+        self.assertEqual(
+            classify_ast_reference(item, "analysis/loader.py"),
+            "static_imports_reexports",
+        )
+
+    def test_python_ast_dispatch_classification(self):
+        item = {
+            "kind": "python_ast_process_dispatch",
+            "target": "subprocess.run",
+        }
+
+        self.assertEqual(
+            classify_ast_reference(item, "analysis/loader.py"),
+            "executable_source_references",
+        )
+
+    def test_non_source_tracked_path_is_classified(self):
+        self.assertEqual(
+            classify_reference(
+                "public/market_execution_log.json",
+                "public/market_execution_log.json",
+            ),
+            "other_tracked_artifacts",
+        )
         
     def test_retired_executor_has_no_upload_or_log_implementation(self):
         source = RETIRED_EXECUTOR.read_text(
