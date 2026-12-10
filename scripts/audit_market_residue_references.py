@@ -283,7 +283,6 @@ def build_report(repo_root: Path) -> dict:
 
         for item in scan_text(content, relative):
             hits.append({
-                "reference_class": classify_reference(path, line),
                 "path": relative,
                 **item,
             })
@@ -293,7 +292,6 @@ def build_report(repo_root: Path) -> dict:
 
             for item in ast_hits:
                 hits.append({
-                    "reference_class": classify_reference(path, line),
                     "path": relative,
                     **item,
                 })
