@@ -1,9 +1,15 @@
+import hashlib
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.debian_snapshot_reproducibility_v1 import (
+    APT_SOURCE_ARTIFACT_NAME,
+    APT_SOURCE_LIST_PATH,
     make_sources,
     madison_has_version,
     parse_timestamp_payload,
+    write_outputs,
 )
 
 
@@ -60,6 +66,62 @@ class DebianSnapshotAuditTests(unittest.TestCase):
         self.assertFalse(madison_has_version(output, "pkg", "1.2-4"))
         self.assertFalse(madison_has_version(output, "other", "1.2-3"))
 
+    def test_apt_source_paths_use_the_expected_list_contract(self):
+        self.assertEqual(
+            APT_SOURCE_LIST_PATH.suffix,
+            ".list",
+        )
+        self.assertEqual(
+            APT_SOURCE_ARTIFACT_NAME,
+            "debian-snapshot.list",
+        )
 
+    def test_write_outputs_hashes_nested_archive_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output_dir = Path(temporary)
+
+            nested_file = (
+                output_dir
+                / "archive"
+                / "84f618b75d6e5649.json"
+            )
+
+            nested_file.parent.mkdir(
+                parents=True,
+                exist_ok=True,
+            )
+
+            payload = b'{"nested": true}\n'
+            nested_file.write_bytes(payload)
+
+            write_outputs(
+                output_dir,
+                {"schema": "HCM_TEST_MANIFEST"},
+                ["nested archive regression test"],
+            )
+
+            manifest = (
+                output_dir / "SHA256SUMS"
+            ).read_text(encoding="utf-8")
+
+            expected_digest = hashlib.sha256(
+                payload
+            ).hexdigest()
+
+            expected_entry = (
+                f"{expected_digest}  "
+                "archive/84f618b75d6e5649.json"
+            )
+
+            self.assertIn(
+                expected_entry,
+                manifest,
+            )
+
+            self.assertNotIn(
+                "SHA256SUMS",
+                manifest,
+            )
+            
 if __name__ == "__main__":
     unittest.main()
