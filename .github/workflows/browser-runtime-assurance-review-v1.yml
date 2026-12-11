@@ -9,6 +9,8 @@ on:
       - "public/one-click-proof.html"
       - "core/**"
       - "netlify/functions/**"
+      - "review/**"
+      - "docs/assurance/**"
       - "tests/browser_runtime_contract.test.mjs"
       - "tests/core_fail_closed_contract.test.mjs"
       - "tests/proof_status_contract.test.mjs"
