@@ -1,0 +1,47 @@
+name: Static Source Inventory V2 Draft (Review Only)
+on:
+  push:
+    branches: [review/type1-v4-remediation]
+    paths:
+      - "scripts/javascript_module_graph_audit_v2.mjs"
+      - "scripts/market_residue_audit_v2.py"
+      - "tests/javascript_module_graph_audit_v2.test.mjs"
+      - "tests/test_market_residue_audit_v2.py"
+      - ".github/workflows/static-call-graph-inventory-review-v2-draft.yml"
+      - "review/**"
+      - "docs/assurance/**"
+permissions:
+  contents: read
+concurrency:
+  group: static-source-inventory-v2-draft-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  smoke-tests-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify exact review commit
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.18"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Install pinned Acorn
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund acorn@8.19.0
+      - name: Run draft smoke tests
+        run: |
+          set -euo pipefail
+          node --test tests/javascript_module_graph_audit_v2.test.mjs
+          python -m unittest discover -s tests -p 'test_market_residue_audit_v2.py' -v
