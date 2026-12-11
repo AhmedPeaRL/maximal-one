@@ -10,6 +10,32 @@ const REQUIRED_MODULES = [
   "selfCorrect"
 ];
 
+function requireFailClosedDecision(decision) {
+  if (
+    !decision ||
+    typeof decision !== "object" ||
+    Array.isArray(decision)
+  ) {
+    throw new TypeError("INVALID_DECISION_RESULT");
+  }
+
+  const policy = decision.epistemic_policy;
+
+  if (
+    decision.action !== "HOLD" ||
+    decision.decision_authorized !== false ||
+    !policy ||
+    typeof policy !== "object" ||
+    Array.isArray(policy) ||
+    policy.execution_disabled !== true ||
+    policy.market_recommendation_authorized !== false
+  ) {
+    throw new TypeError("UNSAFE_DECISION_RESULT");
+  }
+
+  return decision;
+}
+
 export async function systemSpine(input, modules) {
   if (typeof input !== "string") {
     throw new TypeError("INVALID_SYSTEM_INPUT");
@@ -79,12 +105,14 @@ export async function systemSpine(input, modules) {
   }
 
   // Decisions consume the actual payload, not wrapper metadata.
-  const decision = decisionEngine({
-    alpha: envelopePayload.alpha,
-    sigma: envelopePayload.sigma,
-    confidence: envelopePayload.confidence,
-    drift: envelopePayload.drift
-  });
+  const decision = requireFailClosedDecision(
+    decisionEngine({
+      alpha: envelopePayload.alpha,
+      sigma: envelopePayload.sigma,
+      confidence: envelopePayload.confidence,
+      drift: envelopePayload.drift
+    })
+  );
 
   // Preserve the full envelope for local hash-only anchoring.
   const external = await externalAnchor(envelope);
