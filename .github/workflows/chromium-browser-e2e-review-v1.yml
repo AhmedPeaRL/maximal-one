@@ -5,6 +5,8 @@ on:
     branches:
       - review/type1-v4-remediation
     paths:
+      - "**/*.html"
+      - "tests/browser_route_manifest_v1.json"
       - "index.html"
       - "core/**"
       - "public/**"
