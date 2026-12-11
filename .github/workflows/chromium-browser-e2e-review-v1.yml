@@ -10,6 +10,7 @@ on:
       - "index.html"
       - "core/**"
       - "public/**"
+      - "review/**"
       - "tests/chromium_browser_e2e.test.mjs"
       - ".github/workflows/chromium-browser-e2e-review-v1.yml"
 
