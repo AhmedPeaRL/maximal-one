@@ -77,7 +77,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: chromium-browser-e2e-${{ github.run_id }}
-          path: artifacts/chromium_browser_e2e_v1.json
-          if-no-files-found: warn
+          name: chromium-browser-e2e-v2-${{ github.run_id }}
+          path: artifacts/chromium_browser_e2e_v2.json
+          if-no-files-found: error
           retention-days: 90
