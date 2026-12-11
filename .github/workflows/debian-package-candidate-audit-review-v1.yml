@@ -116,11 +116,11 @@ jobs:
                 libc6=2.41-12+deb13u6
             ' >> artifacts/debian-trixie-candidates.txt
 
-          {
-            echo
-            echo "=== ARTIFACT SHA256 ==="
-            sha256sum artifacts/debian-trixie-candidates.txt
-          } >> artifacts/debian-trixie-candidates.txt
+          sha256sum artifacts/debian-trixie-candidates.txt \
+            > artifacts/debian-trixie-candidates.txt.sha256
+
+          sha256sum --check \
+            artifacts/debian-trixie-candidates.txt.sha256
 
           test -s artifacts/debian-trixie-candidates.txt
 
@@ -129,6 +129,8 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: debian-trixie-candidates-${{ github.run_id }}
-          path: artifacts/debian-trixie-candidates.txt
+          path: |
+            artifacts/debian-trixie-candidates.txt
+            artifacts/debian-trixie-candidates.txt.sha256
           if-no-files-found: warn
           retention-days: 90
