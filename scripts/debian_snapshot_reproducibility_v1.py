@@ -31,6 +31,8 @@ API = "https://snapshot.debian.org/mr/timestamp"
 ARCHIVES = ("debian", "debian-security")
 REQUIRED_AFTER = "20261209T000000Z"
 TIMESTAMP_RE = re.compile(r"^\d{8}T\d{6}Z$")
+APT_SOURCE_LIST_PATH = Path("/tmp/hcm-debian-snapshot.list")
+APT_SOURCE_ARTIFACT_NAME = "debian-snapshot.list"
 
 PACKAGE_GROUPS = {
     "security_core": {
@@ -196,11 +198,11 @@ def main() -> int:
         return 2
 
     sources_text = make_sources(selected["debian"], selected["debian-security"])
-    sources_path = Path("/tmp/hcm-debian-snapshot.list")
+    sources_path = APT_SOURCE_LIST_PATH
     lists_dir = Path("/var/lib/apt/lists-hcm-snapshot-v1")
     (lists_dir / "partial").mkdir(parents=True, exist_ok=True)
     sources_path.write_text(sources_text, encoding="utf-8")
-    (output_dir / "debian-snapshot.list").write_text(sources_text, encoding="utf-8")
+    (output_dir / APT_SOURCE_ARTIFACT_NAME).write_text(sources_text, encoding="utf-8")
 
     apt_options = [
         "-o", f"Dir::Etc::sourcelist={sources_path}",
