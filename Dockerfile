@@ -8,6 +8,22 @@ WORKDIR /app
 
 RUN set -eux; \
     apt-get update; \
+    apt-get install -y --no-install-recommends \
+      'libc6=2.41-12+deb13u6' \
+      'libc-bin=2.41-12+deb13u6' \
+      'openssl=3.5.10-1~deb13u1' \
+      'libssl3t64=3.5.10-1~deb13u1' \
+      'openssl-provider-legacy=3.5.10-1~deb13u1'; \
+    dpkg-query -W -f='${Version}\n' libc6 \
+      | grep -Fx '2.41-12+deb13u6'; \
+    dpkg-query -W -f='${Version}\n' libc-bin \
+      | grep -Fx '2.41-12+deb13u6'; \
+    dpkg-query -W -f='${Version}\n' openssl \
+      | grep -Fx '3.5.10-1~deb13u1'; \
+    dpkg-query -W -f='${Version}\n' libssl3t64 \
+      | grep -Fx '3.5.10-1~deb13u1'; \
+    dpkg-query -W -f='${Version}\n' openssl-provider-legacy \
+      | grep -Fx '3.5.10-1~deb13u1'; \
     apt-get download 'zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1'; \
     DEB_FILE="$(find . -maxdepth 1 -type f -name 'zlib1g_*_amd64.deb' -print -quit)"; \
     test -n "$DEB_FILE"; \
