@@ -1,0 +1,80 @@
+name: Debian Snapshot Reproducibility Audit (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "scripts/debian_snapshot_reproducibility_v1.py"
+      - "tests/test_debian_snapshot_reproducibility_v1.py"
+      - ".github/workflows/debian-snapshot-reproducibility-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debian-snapshot-reproducibility-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  snapshot-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Run isolated parser and source-generation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest tests.test_debian_snapshot_reproducibility_v1 -v
+          python -m py_compile scripts/debian_snapshot_reproducibility_v1.py
+
+      - name: Run read-only snapshot index and APT simulation audit
+        shell: bash
+        env:
+          BASE_IMAGE: python:3.11.18-slim-trixie@sha256:b701198cb708b68d9413ca67d6311bd97c9389a2c5fe4da0511fc652642366cd
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          docker pull --platform linux/amd64 "$BASE_IMAGE"
+          docker run --rm \
+            --platform linux/amd64 \
+            --mount type=bind,source="$PWD/scripts",target=/scripts,readonly \
+            --mount type=bind,source="$PWD/artifacts",target=/evidence \
+            -e HCM_SOURCE_COMMIT="$GITHUB_SHA" \
+            -e HCM_WORKFLOW_RUN_ID="$GITHUB_RUN_ID" \
+            -e HCM_JOB_ID="snapshot-audit" \
+            -e HCM_BASE_IMAGE="$BASE_IMAGE" \
+            -e HCM_PLATFORM="linux/amd64" \
+            --entrypoint python \
+            "$BASE_IMAGE" \
+            /scripts/debian_snapshot_reproducibility_v1.py \
+            --output-dir /evidence
+
+      - name: Upload exact-commit snapshot audit evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: debian-snapshot-reproducibility-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 90
