@@ -90,8 +90,101 @@ def _make_event(
     if duplicate_of is not None:
         event["duplicate_of"] = duplicate_of
 
+    action_state_after = rounded(
+        r_before + (0.10 * action)
+    )
+
+    event["transition_components"] = [
+        {
+            "component_id": f"{run_id}:{tick:06d}:action",
+            "event_type": "ACTION_TRANSITION",
+            "state_before": rounded(r_before),
+            "action": int(action),
+            "state_after": action_state_after,
+        },
+        {
+            "component_id": f"{run_id}:{tick:06d}:exogenous",
+            "event_type": "EXOGENOUS_PERTURBATION",
+            "state_before": action_state_after,
+            "perturbation": rounded(perturbation),
+            "state_after": rounded(
+                action_state_after + perturbation
+            ),
+        },
+    ]
+    
     event["event_digest"] = _event_digest(event)
     return event
+
+
+def detect_timestamp_perturbations(
+    events: list[dict[str, Any]],
+    expected_interval_ms: int = 1000,
+    tolerance_ms: int = 250,
+) -> list[dict[str, Any]]:
+    detected = []
+
+    for event in events:
+        expected = (
+            int(event["tick"]) * expected_interval_ms
+        )
+        actual = int(event["timestamp_ms"])
+        offset = actual - expected
+
+        if abs(offset) > tolerance_ms:
+            detected.append({
+                "event_id": event["event_id"],
+                "expected_timestamp_ms": expected,
+                "actual_timestamp_ms": actual,
+                "offset_ms": offset,
+            })
+
+    return detected
+
+
+def validate_replay_markers(
+    events: list[dict[str, Any]],
+) -> int:
+    by_id = {
+        event["event_id"]: event
+        for event in events
+    }
+
+    comparable_fields = (
+        "run_id",
+        "scenario_id",
+        "synthetic_agent_id",
+        "synthetic_latent_state",
+        "synthetic_common_driver",
+        "environment_state_before",
+        "action_payload",
+        "exogenous_perturbation",
+        "environment_state_after",
+        "report_value",
+        "source_component",
+        "action_policy_inputs",
+    )
+
+    markers = [
+        event for event in events
+        if event["event_type"] == "REPLAYED_EVENT_MARKER"
+    ]
+
+    for marker in markers:
+        original = by_id.get(marker.get("duplicate_of"))
+
+        if original is None:
+            raise ValueError(
+                "REPLAY_MARKER_ORIGINAL_NOT_FOUND"
+            )
+
+        for field in comparable_fields:
+            if marker.get(field) != original.get(field):
+                raise ValueError(
+                    f"REPLAY_MARKER_PAYLOAD_MISMATCH:{field}"
+                )
+
+    return len(markers)
 
 
 def _simulate_scenario(
@@ -181,7 +274,8 @@ def _simulate_scenario(
         )
 
         # Only action and exogenous U can change the virtual environment.
-        r_after = rounded(r_state + (0.10 * action) + u)
+        r_after_action = rounded(r_state + (0.10 * action))
+        r_after = rounded(r_after_action + u)
 
         timestamp_offset = 0
         quality = "VALID"
