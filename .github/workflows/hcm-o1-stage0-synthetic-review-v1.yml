@@ -1,0 +1,108 @@
+name: HCM-O1 Stage 0 Synthetic Feasibility (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "experiments/hcm_o1/simulator_v1.py"
+      - "tests/test_hcm_o1_synthetic_simulation_v1.py"
+      - ".github/workflows/hcm-o1-stage0-synthetic-review-v1.yml"
+      - "review/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hcm-o1-stage0-synthetic-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  synthetic-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11"
+
+      - name: Verify branch and exact source SHA
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          python -c \
+            'import sys; assert sys.version_info[:2] == (3, 11)'
+
+      - name: Run software-only simulator tests
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m unittest discover \
+            -s tests \
+            -p 'test_hcm_o1_synthetic_simulation_v1.py' \
+            -v
+
+      - name: Generate deterministic synthetic evidence
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python experiments/hcm_o1/simulator_v1.py \
+            --seed 42 \
+            --ticks 128 \
+            --source-commit "$EXPECTED_SHA" \
+            --output artifacts/hcm_o1_synthetic_feasibility_v1.json
+
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(
+              "artifacts/hcm_o1_synthetic_feasibility_v1.json"
+          )
+          evidence = json.loads(
+              path.read_text(encoding="utf-8")
+          )
+
+          assert evidence["source_commit"] == os.environ["EXPECTED_SHA"]
+          assert evidence["synthetic_only"] is True
+          assert evidence["human_participants"] == 0
+          assert evidence["human_data_collection"] is False
+          assert evidence["confirmatory_analysis_authorized"] is False
+          assert evidence["scientific_claim_promotion_authorized"] is False
+          assert len(evidence["scenario_results"]) == 5
+
+          print("EXACT_COMMIT_SYNTHETIC_ONLY_EVIDENCE_VALID")
+          PY
+
+      - name: Upload Stage 0 evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: hcm-o1-stage0-synthetic-${{ github.run_id }}
+          path: artifacts/hcm_o1_synthetic_feasibility_v1.json
+          if-no-files-found: error
+          retention-days: 90
