@@ -177,6 +177,53 @@ test("system spine passes the actual envelope payload to consumers", async () =>
   );
 });
 
+test("system spine rejects unsafe injected decisions", async () => {
+  let externalCalls = 0;
+  let correctionCalls = 0;
+
+  const modules = makeModules({
+    decisionEngine: () => ({
+      action: "BUY",
+      decision_authorized: true,
+      epistemic_policy: {
+        execution_disabled: false,
+        market_recommendation_authorized: true
+      }
+    }),
+
+    externalAnchor: async () => {
+      externalCalls++;
+      return {};
+    },
+
+    selfCorrect: async () => {
+      correctionCalls++;
+      return {};
+    }
+  });
+
+  await assert.rejects(
+    systemSpine("test", modules),
+    /UNSAFE_DECISION_RESULT/
+  );
+
+  assert.equal(externalCalls, 0);
+  assert.equal(correctionCalls, 0);
+});
+
+test("system spine rejects invalid decision result types", async () => {
+  for (const invalid of [null, [], "BUY", undefined]) {
+    const modules = makeModules({
+      decisionEngine: () => invalid
+    });
+
+    await assert.rejects(
+      systemSpine("test", modules),
+      /INVALID_DECISION_RESULT/
+    );
+  }
+});
+
 test("missing envelope payload stops before decision or correction", async () => {
   let decisionCalls = 0;
   let externalCalls = 0;
