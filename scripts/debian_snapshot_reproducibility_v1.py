@@ -122,9 +122,11 @@ def write_outputs(output_dir: Path, report: dict[str, Any], text_parts: list[str
         "\n\n".join(text_parts) + "\n", encoding="utf-8"
     )
     manifest = []
-    for path in sorted(output_dir.iterdir()):
+    for path in sorted(output_dir.rglob("*")):
         if path.is_file() and path.name != "SHA256SUMS":
-            manifest.append(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}")
+            relative_path = path.relative_to(output_dir).as_posix()
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest.append(f"{digest}  {relative_path}")
     (output_dir / "SHA256SUMS").write_text("\n".join(manifest) + "\n", encoding="utf-8")
 
 
@@ -194,11 +196,11 @@ def main() -> int:
         return 2
 
     sources_text = make_sources(selected["debian"], selected["debian-security"])
-    sources_path = Path("/tmp/hcm-debian-snapshot.sources")
+    sources_path = Path("/tmp/hcm-debian-snapshot.list")
     lists_dir = Path("/var/lib/apt/lists-hcm-snapshot-v1")
     (lists_dir / "partial").mkdir(parents=True, exist_ok=True)
     sources_path.write_text(sources_text, encoding="utf-8")
-    (output_dir / "debian-snapshot.sources").write_text(sources_text, encoding="utf-8")
+    (output_dir / "debian-snapshot.list").write_text(sources_text, encoding="utf-8")
 
     apt_options = [
         "-o", f"Dir::Etc::sourcelist={sources_path}",
