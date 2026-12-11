@@ -4,7 +4,9 @@ import unittest
 from experiments.hcm_o1.simulator_v1 import (
     SCENARIOS,
     canonical_json,
+    detect_timestamp_perturbations,
     generate_evidence,
+    validate_replay_markers,
 )
 
 
@@ -222,6 +224,109 @@ class SyntheticSimulationV1Tests(unittest.TestCase):
                 ticks=128,
                 source_commit="not-a-sha",
             )
+
+    def test_action_and_exogenous_transitions_are_distinct(self):
+        for result in self.evidence["scenario_results"]:
+            for event in result["events"]:
+                components = event["transition_components"]
+
+                self.assertEqual(
+                    [item["event_type"] for item in components],
+                    [
+                        "ACTION_TRANSITION",
+                        "EXOGENOUS_PERTURBATION",
+                    ],
+                )
+
+                action_event, exogenous_event = components
+
+                expected_action_state = round(
+                    event["environment_state_before"]
+                    + 0.10 * event["action_payload"]["action"],
+                    6,
+                )
+
+                self.assertEqual(
+                    action_event["state_before"],
+                    event["environment_state_before"],
+                )
+
+                self.assertEqual(
+                    action_event["state_after"],
+                    expected_action_state,
+                )
+
+                self.assertEqual(
+                    exogenous_event["state_before"],
+                    action_event["state_after"],
+                )
+
+                self.assertEqual(
+                    exogenous_event["perturbation"],
+                    event["exogenous_perturbation"],
+                )
+
+                self.assertEqual(
+                    exogenous_event["state_after"],
+                    event["environment_state_after"],
+                )
+
+    def test_s4_timestamp_perturbations_are_detected_from_values(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        detected = detect_timestamp_perturbations(
+            result["events"]
+        )
+
+        self.assertEqual(
+            len(detected),
+            result["timestamp_perturbations"],
+        )
+
+        detected_ids = {
+            item["event_id"] for item in detected
+        }
+
+        flagged_ids = {
+            event["event_id"]
+            for event in result["events"]
+            if "TIMESTAMP_PERTURBATION"
+            in event["measurement_quality"]
+        }
+
+        self.assertEqual(detected_ids, flagged_ids)
+
+    def test_s4_replay_markers_match_original_payloads(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        self.assertEqual(
+            validate_replay_markers(result["events"]),
+            result["duplicate_markers_detected"],
+        )
+
+    def test_invalid_replay_reference_is_rejected(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        altered = [
+            dict(event)
+            for event in result["events"]
+        ]
+
+        marker = next(
+            event for event in altered
+            if event["event_type"] == "REPLAYED_EVENT_MARKER"
+        )
+
+        marker["duplicate_of"] = "missing-original-event"
+
+        with self.assertRaises(ValueError):
+            validate_replay_markers(altered)
 
     def test_tick_bounds_are_enforced(self):
         with self.assertRaises(ValueError):
