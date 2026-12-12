@@ -11,6 +11,7 @@ import hashlib
 import json
 import random
 import sys
+import copy
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -167,10 +168,13 @@ def validate_transition_components(
             if not isinstance(component_id, str) or not component_id:
                 raise ValueError("INVALID_TRANSITION_COMPONENT_ID")
 
-            if component_id in seen_component_ids:
-                raise ValueError("DUPLICATE_TRANSITION_COMPONENT_ID")
+            # Replay markers reference the original component identities.
+            # They do not create new transition components.
+            if event.get("event_type") != "REPLAYED_EVENT_MARKER":
+                if component_id in seen_component_ids:
+                    raise ValueError("DUPLICATE_TRANSITION_COMPONENT_ID")
 
-            seen_component_ids.add(component_id)
+                seen_component_ids.add(component_id)
 
         action_payload = event.get("action_payload")
 
@@ -427,14 +431,21 @@ def _simulate_scenario(
                 perturbation=u,
                 r_after=r_after,
                 z=z,
-                timestamp_ms=(
-                    (tick + ticks) * 1000
-                ) + timestamp_offset,
+                timestamp_ms=(tick + ticks) * 1000,
                 quality="REPLAYED_DUPLICATE_DETECTED",
                 action_policy_inputs=action_inputs,
                 event_type="REPLAYED_EVENT_MARKER",
                 duplicate_of=event["event_id"],
             )
+            replay["transition_components"] = copy.deepcopy(
+                event["transition_components"]
+            )
+
+            replay["event_digest"] = _event_digest({
+                key: value
+                for key, value in replay.items()
+                if key != "event_digest"
+            })
             events.append(replay)
             duplicate_count += 1
 
