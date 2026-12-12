@@ -384,3 +384,136 @@ No Main modification, merge, rebase, cherry-pick, or force update is authorized.
 The project owner retains final human disposition authority.
 
 ---
+
+## 16. Latest documentation and artifact checkpoint — 2026-12-12
+
+This section records the subsequent documentation commits and exact-commit workflow evidence. It does not supersede or erase Sections 1–15.
+
+Latest Review branch head:
+
+`c1a8b914b38030210f47d6548dc8659187ce2b22`
+
+Previous documentation commit:
+
+`d621405e0f33b9f2420c6964e9d91cb3463aa0fd`
+
+### 16.1 Documentation changes
+
+- `d621405` added `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V52.md`.
+- `c1a8b91` appended this handoff checkpoint.
+
+Both commits are documentation-only. They do not constitute application-code remediation patches.
+
+### 16.2 Workflow executions
+
+Commit `d621405`:
+
+- Static Source Inventory V2 Draft — run `48938474981`, no artifact, smoke tests only.
+- Node Runtime Contract — run `48938474872`, artifact `16601307121`.
+- Static Source Inventory V1 — run `48938474891`, artifact `16601278409`.
+- Market Residue Reference Audit — run `48938474910`, artifact `16601114565`.
+
+Commit `c1a8b91`:
+
+- Chromium Browser E2E — run `48938637782`, artifact `16600753887`.
+- HCM-O1 Stage 0 Synthetic — run `48938637714`, artifact `16601830296`.
+- Node Runtime Contract — run `48938637657`, artifact `16600039901`.
+- Static Source Inventory V2 Draft — run `48938637736`, no artifact, smoke tests only.
+- Static Source Inventory V1 — run `48938637674`, artifact `16601472174`.
+- Market Residue Reference Audit — run `48938637754`, artifact `16601601279`.
+
+All listed jobs completed successfully and checked out their respective exact commit SHA.
+
+### 16.3 Artifact verification
+
+All eight available artifacts were downloaded, opened, and SHA-256 checked. The hashes are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V53.md`
+
+The consolidated evidence ZIP is:
+
+`hcm-review-evidence-c1a8b91.zip`
+
+The V2 Draft workflows produced no artifact and remain smoke-test-only.
+
+### 16.4 Stage 0 verification
+
+The latest Stage 0 artifact contains five synthetic scenarios and 647 events.
+
+Independent recomputation:
+
+- 647/647 event digests matched.
+- 5/5 scenario sequence digests matched.
+- Transition component order and state continuity checks passed.
+- 11 missing reports, 7 duplicate replay markers, and 9 timestamp perturbations were recorded in S4.
+- Human participants: zero.
+- Human data collection: false.
+- Confirmatory analysis: not authorized.
+- Scientific claim promotion: not authorized.
+
+`STAGE_0 = PASS_WITHIN_DECLARED_SOFTWARE_SCOPE`
+
+This is synthetic software-feasibility evidence only.
+
+### 16.5 Runtime and static inventories
+
+The Python static inventory remains bounded AST analysis. The JavaScript lexical and Acorn import/export reports remain static inventories.
+
+The Node Runtime Contract passed 19/19 mocked-runtime tests.
+
+None of these reports establishes a complete runtime call graph.
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+### 16.6 Market residue clarification
+
+The latest Market Residue Audit contains 106 classified hits and three executable-source references.
+
+The three references consist of:
+
+- One tracked path reference to the retired fail-closed `scripts/market_executor.py`.
+- Two self-references within `scripts/market_residue_audit_v2.py`.
+
+These do not establish three active callers. Computed dispatch, aliases, arbitrary reflection, and complete runtime caller coverage remain unresolved.
+
+`MARKET_RESIDUE_AUDIT = REVIEW_REQUIRED`
+
+### 16.7 Chromium and deployment boundary
+
+Real Chromium visited seven local routes successfully.
+
+The local test does not establish the content of the deployed GitHub Pages site.
+
+`LOCAL_CHROMIUM_E2E = PASS`
+
+`DEPLOYED_GITHUB_PAGES_CONTENT = UNVERIFIED`
+
+### 16.8 Remaining gates and authority
+
+`SW_001_TO_SW_006 = OPEN`
+
+Runtime Call-Graphing remains design-only, pending independent Python and JavaScript review.
+
+Runtime implementation, runtime workflow, and production instrumentation remain NOT AUTHORIZED.
+
+HCM-O1 construct dimensions remain provisional and separate. ESM/EMA remains a method candidate, not a validated instrument. DES remains a complementary qualitative candidate.
+
+Instrument selection, validation, Arabic adaptation, ethics approval, informed consent, human pilot, endpoint freeze, SESOI freeze, power analysis, and confirmatory analysis remain gated.
+
+Type-I calibration remains NOT AUTHORIZED / NOT FROZEN.
+
+Scientific claim promotion remains NOT AUTHORIZED.
+
+No human disposition is assigned by this section. The project owner retains final disposition authority.
+
+GitHub compare:
+
+- Main HEAD: `9749de9253f144eeda9e1b60cb219cfc5f201ecc`.
+- Review HEAD: `c1a8b914b38030210f47d6548dc8659187ce2b22`.
+- Review ahead by 1,172 and behind by 36.
+- Merge base: `a9808bd999a7ad902daf15606272529ca9af4580`.
+- Status: diverged.
+
+No Main modification, merge, rebase, cherry-pick, or force update is authorized.
+
+---
