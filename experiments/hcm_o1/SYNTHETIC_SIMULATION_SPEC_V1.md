@@ -2,7 +2,7 @@
 
 - Status: DRAFT_NOT_FROZEN
 - Stage: 0 — SOFTWARE-ONLY SIMULATION
-- Human Participants: NONE
+- Human Participants: OWNER
 - Human Data Collection: NOT AUTHORIZED
 - Confirmatory Analysis: NOT AUTHORIZED
 - Scientific Claim Promotion: NOT AUTHORIZED
