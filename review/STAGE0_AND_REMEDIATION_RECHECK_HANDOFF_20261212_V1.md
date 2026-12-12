@@ -733,3 +733,256 @@ Current status:
 `MAIN_MODIFICATION = NOT_AUTHORIZED`
 
 `SCIENTIFIC_CLAIM_PROMOTION = NOT_AUTHORIZED`
+
+---
+
+## 18. Exact Review checkpoint — d45cf93 — 2026-12-12
+
+This section records the next exact-commit evidence checkpoint. It supplements Sections 1–17 and does not overwrite historical records.
+
+### 18.1 Reviewed source identity
+
+Exact reviewed source snapshot:
+
+`d45cf93ebe7b71cda98a346625bbe78ebeb25386`
+
+Main HEAD observed:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+Merge base:
+
+`a9808bd999a7ad902daf15606272529ca9af4580`
+
+Current comparison:
+
+- Review ahead by 1,176 commits.
+- Review behind by 36 commits.
+- Branch status: `diverged`.
+
+The two documentation commits since `7bb4dae` did not introduce application-code patches.
+
+No Main modification, merge, rebase, cherry-pick, force update, or deployment-source change is authorized.
+
+### 18.2 Exact-commit workflow results
+
+All six runs were triggered by push to `review/type1-v4-remediation`.
+
+All six verified the exact source commit:
+
+`d45cf93ebe7b71cda98a346625bbe78ebeb25386`
+
+| Workflow | Run ID | Job ID | Artifact ID | Result |
+|---|---:|---:|---:|---|
+| Static Source Inventory V2 Draft | `48995178688` | `150698555652` | NONE | SUCCESS — smoke tests only |
+| Market Residue Reference Audit | `48995178843` | `150698555276` | `16624584465` | SUCCESS — REVIEW_REQUIRED |
+| Chromium Browser E2E | `48995178858` | `150698555801` | `16625820459` | SUCCESS |
+| Static Source Inventory | `48995178739` | `150698555277` | `16624904453` | SUCCESS |
+| Node Runtime Contract Assurance | `48995178826` | `150698555317` | `16625845165` | SUCCESS |
+| HCM-O1 Stage 0 Synthetic Feasibility | `48995178804` | `150698555581` | `16625860092` | SUCCESS |
+
+The V2 Draft workflow produced no report artifact and remains smoke-test-only.
+
+No manual workflow dispatch was needed.
+
+### 18.3 Artifact verification
+
+Five available ZIP artifacts were downloaded and opened.
+
+All five locally recomputed SHA-256 digests match the GitHub Actions published digests.
+
+The full artifact identities and digests are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V55.md`
+
+The consolidated local bundle is:
+
+`hcm-review-evidence-d45cf93.zip`
+
+Bundle SHA-256:
+
+`0ad76cb3d68795f8165af759fc825670fee0277f5b0d57a2e278e5ede3f896a0`
+
+The bundle is a convenience copy; GitHub Actions remains the canonical artifact origin.
+
+### 18.4 Stage 0 synthetic evidence
+
+Artifact `16625860092` contains five synthetic scenarios and 647 events.
+
+Independent recomputation:
+
+- 647/647 event digests matched.
+- 5/5 scenario sequence digests matched.
+- 647/647 transition component continuity checks passed.
+- 7/7 replay marker payload checks passed.
+- Missing reports: 11.
+- Duplicate markers: 7.
+- Timestamp perturbations: 9.
+
+The workflow passed 28 software-only simulator tests.
+
+`STAGE_0 = PASS_WITHIN_DECLARED_SOFTWARE_SCOPE`
+
+This is synthetic software-feasibility evidence only.
+
+### 18.5 Static and mocked runtime evidence
+
+The Static Source Inventory artifact reports:
+
+- 25 reachable Python modules.
+- 116 import edges.
+- 1,766 static call sites.
+- 49 file operations.
+- 3 process operations.
+- 135 JavaScript files.
+- 7 HTML files.
+- 137 JavaScript units scanned.
+- 305 JavaScript API surface references.
+- Acorn 8.19.0 parsed 135 files with zero parse failures under the declared audit rules.
+
+The Node Runtime Contract passed 19/19 tests in mocked Node runtime scope.
+
+None of these reports establishes a complete runtime call graph.
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+### 18.6 Market residue audit
+
+The latest audit reports:
+
+- 1,516 tracked files.
+- 1,499 UTF-8 text files.
+- 114 classified hits.
+- 3 executable-source references.
+- 90 historical documentation references.
+- 21 other tracked artifact references.
+- 0 read errors.
+- 0 Python parse errors.
+- 25 regression tests passed.
+
+The three executable-source references do not establish three active callers. They comprise one retired executor path reference and two audit-script self-references.
+
+`MARKET_RESIDUE_AUDIT = REVIEW_REQUIRED`
+
+### 18.7 Chromium Browser E2E
+
+The real Chromium test passed 1/1 test.
+
+Seven declared local routes were visited:
+
+- Seven HTTP 200 responses.
+- Seven nonempty HTML bodies.
+- Zero external requests.
+- Zero non-GET requests.
+- Zero failed requests.
+- Zero bad responses.
+- Zero console errors.
+- Zero uncaught page errors.
+
+The local interaction remained:
+
+- `computation_scope = LOCAL_BROWSER_ONLY`
+- `external_verification = false`
+- `decision_action = HOLD`
+
+`LOCAL_CHROMIUM_E2E = PASS`
+
+`DEPLOYED_GITHUB_PAGES_CONTENT = UNVERIFIED`
+
+### 18.8 Deployment parity
+
+The repository default branch remains `main`.
+
+Review and Main root `index.html` remain materially different.
+
+Review contains no POST fetch handlers.
+
+Main contains six POST fetch handlers targeting API paths.
+
+The Pages source configuration and deployed content remain unverified.
+
+`REVIEW_MAIN_INDEX_PARITY = NOT_ESTABLISHED`
+
+`GITHUB_PAGES_SOURCE_CONFIGURATION = UNVERIFIED`
+
+`DEPLOYED_PAGES_CONTENT = UNVERIFIED`
+
+The project owner must inspect Settings → Pages → Build and deployment → Source and record the configured branch/folder or GitHub Actions workflow.
+
+No setting or deployment source is to be changed during verification.
+
+### 18.9 Independent reviewer correspondence
+
+The Python request to `ned@nedbatchelder.com` and JavaScript request to `amunster@vub.be` were sent on 2026-12-09.
+
+Both threads currently contain one outgoing message each and no incoming reply.
+
+The current source snapshot is:
+
+`d45cf93ebe7b71cda98a346625bbe78ebeb25386`
+
+The current Runtime Call-Graphing specification blob SHA is:
+
+`ff533a038f8c9b13032a3c64551be0285abebe17`
+
+Do not send follow-ups before 2026-12-20 through 2026-12-22 unless a reviewer replies earlier.
+
+Any follow-up must identify the current exact source snapshot and specification SHA and must not create a paid commitment. The available project budget remains zero.
+
+### 18.10 Findings and disposition
+
+`SW-001` through `SW-006` remain `OPEN`.
+
+No human disposition is assigned by this section.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
+
+The current evidence index is:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_V2.md`
+
+Historical V1 remains preserved.
+
+### 18.11 Current status
+
+`LATEST_REVIEWED_SOURCE_CHECKPOINT = d45cf93ebe7b71cda98a346625bbe78ebeb25386`
+
+`D45_WORKFLOW_RUNS = 6_SUCCESSFUL`
+
+`D45_ARTIFACTS = 5_DOWNLOADED_AND_OPENED`
+
+`D45_ARTIFACT_DIGESTS = 5_OF_5_MATCH_GITHUB_PUBLISHED_DIGESTS`
+
+`STAGE_0 = PASS_WITHIN_DECLARED_SOFTWARE_SCOPE`
+
+`STATIC_SOURCE_INVENTORY = BOUNDED_STATIC_ANALYSIS`
+
+`NODE_RUNTIME_CONTRACT = PASS_WITHIN_MOCKED_TEST_SCOPE`
+
+`MARKET_RESIDUE_AUDIT = REVIEW_REQUIRED`
+
+`LOCAL_CHROMIUM_E2E = PASS`
+
+`DEPLOYED_PAGES_CONTENT = UNVERIFIED`
+
+`SW_001_TO_SW_006 = OPEN`
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+`RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+
+`HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+`SCIENTIFIC_CLAIM_PROMOTION = NOT_AUTHORIZED`
+
+`MAIN_MODIFICATION = NOT_AUTHORIZED`
+
+`HUMAN_DISPOSITION_AUTHORITY = PROJECT_OWNER`
+
+This section records bounded software and evidence status only.
+
+---
