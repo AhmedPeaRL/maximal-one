@@ -517,3 +517,219 @@ GitHub compare:
 No Main modification, merge, rebase, cherry-pick, or force update is authorized.
 
 ---
+
+## 17. Latest Review checkpoint — 2026-12-12
+
+This section records the two subsequent documentation commits and their exact-commit workflow evidence. It does not supersede or erase Sections 1–16.
+
+### 17.1 Exact Review checkpoint
+
+Current Review checkpoint:
+
+`7bb4daeb65a4c726adb9678c572fd30aae08897e`
+
+Previous documentation commit:
+
+`e5f55666109863dc76e08fe57a70b14a301240d2`
+
+Main HEAD observed:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+Review remains diverged from Main.
+
+No Main modification, merge, rebase, cherry-pick, or force update is authorized.
+
+### 17.2 Documentation changes
+
+- `e5f5566` added `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V53.md`.
+- `7bb4dae` appended Section 16 to this handoff file.
+
+Both commits are documentation-only.
+
+### 17.3 Exact-commit workflow executions
+
+Commit `e5f5566`:
+
+- Node Runtime Contract — run `48990511388`, artifact `16623416795`.
+- Static Source Inventory V2 Draft — run `48990511406`, no artifact, smoke tests only.
+- Market Residue Reference Audit — run `48990511417`, artifact `16624150528`.
+- Static Source Inventory — run `48990511407`, artifact `16623677429`.
+
+Commit `7bb4dae`:
+
+- Node Runtime Contract — run `48990679803`, artifact `16623766548`.
+- HCM-O1 Stage 0 Synthetic — run `48990679820`, artifact `16623142486`.
+- Market Residue Reference Audit — run `48990679757`, artifact `16623951550`.
+- Static Source Inventory V2 Draft — run `48990679787`, no artifact, smoke tests only.
+- Static Source Inventory — run `48990679768`, artifact `16623811278`.
+- Chromium Browser E2E — run `48990679810`, artifact `16623109441`.
+
+All listed jobs completed successfully and checked out their respective exact commit SHA.
+
+### 17.4 Artifact verification
+
+All eight available ZIP artifacts were downloaded and opened.
+
+All eight locally recomputed SHA-256 digests match the GitHub Actions published artifact digests.
+
+The complete artifact IDs, source commits, and digests are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V54.md`
+
+The consolidated archive is:
+
+`hcm-review-evidence-7bb4dae.zip`
+
+The V2 Draft workflows produced no report artifact and remain smoke-test-only.
+
+### 17.5 Stage 0 recomputation
+
+The latest Stage 0 artifact contains five synthetic scenarios and 647 events.
+
+Independent recomputation:
+
+- 647/647 event digests matched.
+- 5/5 scenario sequence digests matched.
+- Transition component ordering and state continuity were consistent.
+- S4 contains 11 missing reports, 7 duplicate markers, and 9 timestamp perturbations.
+- Human participants: zero.
+- Human data collection: false.
+- Confirmatory analysis: not authorized.
+- Scientific claim promotion: not authorized.
+
+`STAGE_0 = PASS_WITHIN_DECLARED_SOFTWARE_SCOPE`
+
+This is synthetic software-feasibility evidence only.
+
+### 17.6 Static and mocked runtime evidence
+
+The latest Python static inventory reports:
+
+- 25 reachable modules.
+- 116 import edges.
+- 1,766 call sites.
+- 49 file operations.
+- 3 process operations.
+
+The latest JavaScript inventory reports:
+
+- 135 JavaScript files.
+- 7 HTML files.
+- 137 scanned JavaScript units.
+- 305 API surface references.
+
+The Acorn AST audit parsed 135 files with no reported parse failures or unresolved local references under its declared rules.
+
+The Node Runtime Contract passed 19/19 mocked-runtime tests.
+
+None of these reports establishes a complete runtime call graph.
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+### 17.7 Market residue and Chromium
+
+The latest Market Residue Audit reports:
+
+- 1,515 tracked files.
+- 1,498 UTF-8 text files.
+- 111 classified hits.
+- 3 executable-source references.
+- Status `REVIEW_REQUIRED`.
+
+The three executable-source references comprise one tracked path reference and two scanner self-references. They do not establish three active callers.
+
+Local Chromium visited seven declared routes successfully:
+
+- Seven HTTP 200 responses.
+- Seven nonempty HTML bodies.
+- Zero external requests.
+- Zero non-GET requests.
+- Zero failed requests.
+- Zero bad responses.
+- Zero console errors.
+- Zero uncaught page errors.
+
+`LOCAL_CHROMIUM_E2E = PASS`
+
+`DEPLOYED_GITHUB_PAGES_CONTENT = UNVERIFIED`
+
+### 17.8 Review/Main interface parity
+
+The Review and Main root `index.html` files are materially different.
+
+Review `index.html` contains no POST fetch calls and describes local-only computation.
+
+Main `index.html` contains six POST fetch handlers targeting API paths.
+
+The repository default branch is `main`.
+
+The Pages source configuration and deployed content could not be independently verified during this review.
+
+`REVIEW_MAIN_INDEX_PARITY = NOT_ESTABLISHED`
+
+`DEPLOYED_PAGES_CONTENT = UNVERIFIED`
+
+No deployment-source change or Main modification is authorized.
+
+### 17.9 Runtime Call-Graphing gate
+
+Specification:
+
+`docs/RUNTIME_CALL_GRAPHING_SCOPE_AND_ACCEPTANCE_SPECIFICATION_V2.md`
+
+Current specification blob SHA:
+
+`ff533a038f8c9b13032a3c64551be0285abebe17`
+
+AI technical review considers the specification ready for independent review, subject to explicit Python exception-state and JavaScript semantic-preservation clarifications.
+
+AI review is not independent human review.
+
+The Python and JavaScript reviewer requests sent on 2026-12-09 remain without incoming replies in their current Gmail threads.
+
+The original requests identify an older snapshot. Any future follow-up must identify the current exact Review checkpoint and current specification SHA.
+
+Do not follow up before 2026-12-20 through 2026-12-22 unless a reviewer replies earlier.
+
+Runtime implementation, runtime workflow creation, and production instrumentation remain NOT AUTHORIZED.
+
+### 17.10 Findings and authority
+
+`SW_001_TO_SW_006 = OPEN`
+
+No human disposition is assigned by this section.
+
+The deployment-parity observation remains subject to project-owner decision about whether to register a new formal finding.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
+
+HCM-O1 human research, Type-I calibration, confirmatory analysis, and scientific claim promotion remain NOT AUTHORIZED.
+
+The HCM central claim remains:
+
+`UNDER_INVESTIGATION`
+
+---
+
+Current status:
+
+`LATEST_REVIEW_COMMIT = 7bb4daeb65a4c726adb9678c572fd30aae08897e`
+
+`ARTIFACTS_VERIFIED = 8_OF_8`
+
+`SW_001_TO_SW_006 = OPEN`
+
+`RUNTIME_CALL_GRAPHING = DESIGN_ONLY`
+
+`RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+
+`DEPLOYED_PAGES_CONTENT = UNVERIFIED`
+
+`MAIN_MODIFICATION = NOT_AUTHORIZED`
+
+`SCIENTIFIC_CLAIM_PROMOTION = NOT_AUTHORIZED`
