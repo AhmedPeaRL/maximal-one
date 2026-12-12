@@ -417,7 +417,7 @@ class SyntheticSimulationV1Tests(unittest.TestCase):
             self.assertEqual(
                 validate_transition_components(result["events"]),
                 result["event_count"],
-    )
+            )
 
 
 if __name__ == "__main__":
