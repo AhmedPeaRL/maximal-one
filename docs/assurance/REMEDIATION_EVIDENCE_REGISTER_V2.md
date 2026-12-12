@@ -1,0 +1,431 @@
+# REMEDIATION EVIDENCE REGISTER V2
+
+**Repository:** `AhmedPeaRL/maximal-one`  
+**Branch:** `review/type1-v4-remediation`  
+**Reviewed source snapshot:** `d45cf93ebe7b71cda98a346625bbe78ebeb25386`  
+**Main HEAD observed:** `9749de9253f144eeda9e1b60cb219cfc5f201ecc`  
+**Merge base:** `a9808bd999a7ad902daf15606272529ca9af4580`  
+**Date:** 2026-12-12
+
+**Status:** `ACTIVE_REVIEW_REGISTER — ALL FINDINGS OPEN`  
+**Authority:** Project owner retains final human disposition authority.  
+**Scientific claim promotion:** `NOT AUTHORIZED`  
+**Main modification:** `NOT AUTHORIZED`
+
+## 1. Purpose and preservation
+
+This V2 register supersedes V1 as the current remediation evidence index only.
+
+The historical file `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_V1.md` must remain preserved and unchanged.
+
+This register records evidence available at the exact reviewed source snapshot. It does not erase historical failures, convert UNKNOWN to NO, or assign a human disposition.
+
+A successful workflow, passing regression suite, static scan, or AI review does not independently close a finding.
+
+## 2. Required closure chain
+
+Every finding must complete:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The following are separate requirements:
+
+- Patch identity must be traceable to exact commits and current source blobs.
+- Regression evidence must identify the exact workflow run, job, artifact, and digest where available.
+- Rescans must identify the exact source commit.
+- Independent review must be performed by a qualified human reviewer without an undisclosed material conflict.
+- Final disposition must be recorded by the project owner.
+
+## 3. Current finding matrix
+
+| ID | Finding | Patch / implementation evidence | Regression evidence | Exact-commit rescan | Independent review | Disposition |
+|---|---|---|---|---|---|---|
+| SW-001 | One-click proof | Static unavailable-status notice; no proof capability claimed | Present | Present within declared scope | Pending | OPEN |
+| SW-002 | Market residue / external dispatch | Retired fail-closed executor; retired Netlify endpoint | Present | `REVIEW_REQUIRED` | Pending | OPEN |
+| SW-003 | System-spine envelope contract | Validated payload and fail-closed decision contract | Present | Present within declared scope | Pending | OPEN |
+| SW-004 | JavaScript module resolution and runtime call graph | Static AST import/export audit; runtime tracing not implemented | Static regression present | Static audit present; runtime graph not established | Pending | OPEN |
+| SW-005 | Browser runtime | Local Chromium E2E harness | Present | Local browser evidence present; deployed Pages unverified | Pending | OPEN |
+| SW-006 | Evidence register | V1 preserved; V2 current index | Documentation consistency review pending | Exact snapshot recorded | Pending | OPEN |
+
+## 4. SW-001 — One-click proof
+
+### Current source
+
+- File: `public/one-click-proof.html`
+- Blob SHA: `65ba565475b7938e0c93faaba50f7e4e8881eaec`
+- Test: `tests/proof_status_contract.test.mjs`
+- Test blob SHA: `34ba2cd9444433b094189c6883930b01823d4eb7`
+
+The page explicitly reports:
+
+`PROOF NOT AVAILABLE`
+
+It states that no independent hash verification, digital signature, external timestamp, scientific validation, or replication is established.
+
+It is a static status notice and does not execute a proof.
+
+### Regression evidence
+
+Node Runtime Contract run:
+
+- Run ID: `48995178826`
+- Job ID: `150698555317`
+- Artifact ID: `16625845165`
+- Artifact SHA-256: `951d2320250f071f25cc58a91d0532e7ad35c74a923b85214968df5b1b7d913e`
+- Result: 19/19 tests passed across the declared Node contract test files.
+
+The proof-status contract is included in this test scope.
+
+### Current assessment
+
+`PROOF_STATUS_NOTICE = PASS_WITHIN_DECLARED_TEST_SCOPE`
+
+`SCIENTIFIC_PROOF = NOT_ESTABLISHED`
+
+Independent review and project-owner disposition remain pending.
+
+`SW-001 = OPEN`
+
+## 5. SW-002 — Market residue and external dispatch
+
+### Current source evidence
+
+- `scripts/market_executor.py`
+  - Blob SHA: `30aa0bf4dde5c2ffe7099bd742d43d22e27a87e7`
+  - Retired compatibility entrypoint.
+  - Prints a disabled message and exits with code 2.
+  - Does not create an upload, market action, or execution log.
+
+- `netlify/functions/witness.js`
+  - Blob SHA: `9e8a8bc67b2c35ee6716da953825e12290f83343`
+  - Returns HTTP 410.
+  - Declares external dispatch disabled.
+  - Does not call an external service.
+
+- `core/market_exporter.js`
+  - Not present in the current `core/` directory listing at the reviewed snapshot.
+
+- `tests/test_market_residue_reference_audit.py`
+  - Blob SHA: `471fd0262b34be70fbd82efa935dbb3d6d514e91`
+
+Historical patch lineage recorded in the preserved remediation evidence:
+
+- External witness retirement patch: `a9ad8ac938f91f4b8b609b5151415d29991e46c6`
+- Regression test commit: `6b727707b463e84598d70a928b20b61b93e60ee8`
+- Workflow path-filter update: `e7b8edbae4af7ecf4b8bad2053f0338a6cb56603`
+
+### Current exact-commit audit
+
+- Workflow run: `48995178843`
+- Job: `150698555276`
+- Artifact: `16624584465`
+- Artifact SHA-256: `827fe0b51ad3f0b5abf904455e00befa736331472397cb84250afbf3c35d4726`
+- Audit status: `REVIEW_REQUIRED`
+- Tests: 25 passed
+- Tracked files considered: 1,516
+- UTF-8 text files scanned: 1,499
+- Classified hits: 114
+- Executable-source references: 3
+- Historical documentation references: 90
+- Other tracked artifact references: 21
+- Read errors: 0
+- Python parse errors: 0
+
+The three executable-source references comprise one path reference to the retired executor and two self-references in the audit implementation. They do not establish three active callers.
+
+### Current assessment
+
+`MARKET_EXECUTOR = RETIRED_FAIL_CLOSED`
+
+`NETLIFY_WITNESS_ENDPOINT = HTTP_410_RETIRED`
+
+`MARKET_RESIDUE_AUDIT = REVIEW_REQUIRED`
+
+Computed targets, arbitrary reflection, aliases, generated commands, and complete runtime caller resolution remain outside demonstrated coverage.
+
+Independent human review remains pending.
+
+`SW-002 = OPEN`
+
+## 6. SW-003 — System-spine envelope contract
+
+### Current source
+
+- `core/system_spine.js`
+  - Blob SHA: `33cf2216358a45e518d50ff96f76d430955e3003`
+
+- `core/decision_engine.js`
+  - Blob SHA: `fa37aae316a420679c1bbcdc80ce2c0e4ac68af1`
+
+- `core/self_correction_loop.js`
+  - Blob SHA: `1bd58f0bbf896769aac6fe6e732d3010ed5d1ff1`
+
+- `tests/core_fail_closed_contract.test.mjs`
+  - Blob SHA: `98442e2eccd2eedeb26ceb8ba86206c115305a7e`
+
+Historical patch lineage:
+
+- System-spine patch: `b523a38cebedde7c61a7b4536499ccc21294f1f0`
+- Regression test commit: `c41e1277c32115b7a9a7a68a9b124573c4464965`
+
+### Current contract
+
+The system spine:
+
+- Rejects invalid input and missing modules before downstream execution.
+- Rejects an invalid envelope or missing/non-object payload.
+- Passes the actual validated envelope payload to decision and correction consumers.
+- Requires a fail-closed decision.
+- Requires `action = HOLD`.
+- Requires `decision_authorized = false`.
+- Requires `execution_disabled = true`.
+- Requires `market_recommendation_authorized = false`.
+
+The current Node Runtime Contract run is `48995178826`, with 19/19 tests passed and artifact `16625845165`.
+
+### Current assessment
+
+`SYSTEM_SPINE_CONTRACT = PASS_WITHIN_MOCKED_TEST_SCOPE`
+
+This does not establish every possible runtime behavior or prove the absence of all dynamic execution paths.
+
+Independent review remains pending.
+
+`SW-003 = OPEN`
+
+## 7. SW-004 — JavaScript module resolution and runtime call graph
+
+### Static evidence
+
+The exact-commit Static Source Inventory run:
+
+- Run ID: `48995178739`
+- Job ID: `150698555277`
+- Artifact ID: `16624904453`
+- Artifact SHA-256: `2826137ba02db73134f4b3819ccce29f1f61411f9e58d2c2848ebf4ecb267c1d`
+
+Python static inventory:
+
+- Reachable modules: 25
+- Import edges: 116
+- Call sites: 1,766
+- File operations: 49
+- Process operations: 3
+
+JavaScript static inventory:
+
+- JavaScript files: 135
+- HTML files: 7
+- Scanned JavaScript units: 137
+- API surface references: 305
+- Scan failures: 0
+
+Acorn AST import/export audit:
+
+- Acorn: 8.19.0
+- Files scanned: 135
+- Parse failures: 0
+- Unresolved local references under declared rules: 0
+- Missing named exports under declared rules: 0
+- Non-literal references under declared rules: 0
+
+Historical patch lineage:
+
+- Resolver patch: `6445da91eff77134f2969ac01ed613b8d45d4654`
+- Resolver regression test: `567dab5f0cbdb05b367c665359b285baafc36859`
+
+### Runtime call-graph boundary
+
+Static AST analysis is not runtime tracing.
+
+The current specification is:
+
+`docs/RUNTIME_CALL_GRAPHING_SCOPE_AND_ACCEPTANCE_SPECIFICATION_V2.md`
+
+Specification blob SHA:
+
+`ff533a038f8c9b13032a3c64551be0285abebe17`
+
+Current status:
+
+`READY_FOR_INDEPENDENT_REVIEW_WITH_CLARIFICATIONS`
+
+Python exception-state handling and JavaScript semantic-preservation requirements must be reviewed before implementation.
+
+No runtime call-graph workflow is currently authorized or established.
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+`RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+
+`SW-004 = OPEN`
+
+## 8. SW-005 — Browser runtime
+
+### Current test identity
+
+- Test: `tests/chromium_browser_e2e.test.mjs`
+- Blob SHA: `414465d243d52a11276298d4167423082df492d4`
+- Route manifest: `tests/browser_route_manifest_v1.json`
+- Manifest blob SHA: `7dc26bda92a173ff149b33217f4c5cd1a229c7cb`
+- Workflow: `.github/workflows/chromium-browser-e2e-review-v1.yml`
+- Workflow blob SHA: `217f631abc6b99e4716fd8fa44040a69140baf90`
+
+### Exact-commit Chromium evidence
+
+- Run ID: `48995178858`
+- Job ID: `150698555801`
+- Artifact ID: `16625820459`
+- Artifact SHA-256: `291231645f221868f1f902deef46d865a93a892d952182b36b18be1e87c07182`
+- Mode: `REAL_CHROMIUM_BROWSER`
+- Test result: 1/1 passed
+- Declared routes visited: 7
+- HTTP 200 responses: 7
+- Nonempty HTML bodies: 7
+- External requests: 0
+- Non-GET requests: 0
+- Failed requests: 0
+- Bad responses: 0
+- Console errors: 0
+- Uncaught page errors: 0
+
+The local interface interaction completed with:
+
+- `computation_scope = LOCAL_BROWSER_ONLY`
+- `external_verification = false`
+- `decision_action = HOLD`
+
+The test ran against a local static server inside CI.
+
+It does not verify GitHub Pages deployment content, Netlify deployment state, or every application runtime path.
+
+`LOCAL_CHROMIUM_E2E = PASS`
+
+`DEPLOYED_GITHUB_PAGES_CONTENT = UNVERIFIED`
+
+`SW-005 = OPEN`
+
+## 9. SW-006 — Evidence register integrity
+
+Historical V1 register:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_V1.md`
+
+Blob SHA:
+
+`f03516ec7fe7dabff712bb1269e7cf4975964b69`
+
+V1 remains preserved and unchanged.
+
+V2 is the current evidence index. It must remain append-only through subsequent addenda and exact-snapshot updates.
+
+The V2 register does not assign a human disposition. All six findings remain open until the required closure chain is complete.
+
+`SW-006 = OPEN`
+
+## 10. Deployment parity
+
+The repository default branch is `main`.
+
+At the reviewed snapshot:
+
+- Main HEAD: `9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+- Review root `index.html` blob: `b2c24b0455ed56ba1b25b4562d70f961a1636204`
+- Main root `index.html` blob: `efb5bd79022d112a8bd7467398c127b625d4cc6c`
+
+The two source files are materially different.
+
+Review `index.html` contains no POST fetch handlers and describes local-only computation.
+
+Main `index.html` contains six POST fetch handlers targeting API paths.
+
+This does not establish that any API endpoint is deployed, reachable, or executed.
+
+GitHub Pages source configuration and deployed page content remain unverified.
+
+No deployment-source change is authorized.
+
+A formal deployment-parity finding must not be registered until the project owner confirms the intended deployment source and scope.
+
+## 11. Independent review status
+
+AI-generated analysis is not independent human review.
+
+The Python reviewer request was sent to:
+
+`ned@nedbatchelder.com`
+
+The JavaScript reviewer request was sent to:
+
+`amunster@vub.be`
+
+Both original requests were sent on 2026-12-09 and currently contain one outgoing message each, with no incoming reply found.
+
+The current reviewed snapshot is:
+
+`d45cf93ebe7b71cda98a346625bbe78ebeb25386`
+
+The current Runtime Call-Graphing specification blob is:
+
+`ff533a038f8c9b13032a3c64551be0285abebe17`
+
+Do not send follow-ups before 2026-12-20 through 2026-12-22 unless a reviewer replies earlier.
+
+Any follow-up must identify the current exact source snapshot and specification blob SHA, request scope and availability, ask about relevant expertise, affiliation, conflicts, prior interaction, and fee, and state that the available project budget is zero.
+
+No paid review or implementation commitment is authorized.
+
+## 12. Scientific and governance boundaries
+
+The HCM central claim remains:
+
+`UNDER_INVESTIGATION`
+
+HCM-O1 Stage 0 is synthetic software-feasibility evidence only.
+
+It is not human-participant evidence, consciousness evidence, direct physical causality evidence, or validation of the central HCM claim.
+
+The following remain NOT AUTHORIZED:
+
+- Human recruitment or data collection.
+- Human pilot research.
+- Confirmatory analysis.
+- Type-I calibration.
+- Type-I freeze.
+- Scientific claim promotion.
+- Runtime call-graph implementation.
+- Production instrumentation.
+- Main modification.
+- Deployment-source changes.
+
+## 13. Global status
+
+`SW-001 = OPEN`
+
+`SW-002 = OPEN`
+
+`SW-003 = OPEN`
+
+`SW-004 = OPEN`
+
+`SW-005 = OPEN`
+
+`SW-006 = OPEN`
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+`RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+
+`DEPLOYED_GITHUB_PAGES_CONTENT = UNVERIFIED`
+
+`REVIEW_MAIN_INDEX_PARITY = NOT_ESTABLISHED`
+
+`HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+`SCIENTIFIC_CLAIM_PROMOTION = NOT_AUTHORIZED`
+
+`MAIN_MODIFICATION = NOT_AUTHORIZED`
+
+`HUMAN_DISPOSITION_AUTHORITY = PROJECT_OWNER`
+
+This register is an evidence index, not a scientific proof or a human disposition.
