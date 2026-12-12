@@ -986,3 +986,72 @@ Historical V1 remains preserved.
 This section records bounded software and evidence status only.
 
 ---
+
+## 19. Exact-commit evidence update — 65bd3c0
+
+**Current Review source snapshot:**
+
+`65bd3c04803adc0fee3fb8308100d8968350f04d`
+
+**Previous checkpoint:**
+
+`d45cf93ebe7b71cda98a346625bbe78ebeb25386`
+
+The transition contains exactly three documentation paths:
+
+- `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_V2.md`
+- `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V55.md`
+- `review/STAGE0_AND_REMEDIATION_RECHECK_HANDOFF_20261212_V1.md`
+
+No application-code change was introduced in this transition.
+
+Six Review-branch workflows completed successfully against the exact current source snapshot:
+
+| Workflow | Run ID | Job ID | Result |
+|---|---:|---:|---|
+| Node Runtime Contract Assurance | `48998364465` | `150708879489` | SUCCESS |
+| HCM-O1 Stage 0 Synthetic Feasibility | `48998364453` | `150708879580` | SUCCESS |
+| Static Source Inventory | `48998364560` | `150708880106` | SUCCESS |
+| Market Residue Reference Audit | `48998364488` | `150708879825` | SUCCESS — REVIEW_REQUIRED |
+| Static Source Inventory V2 Draft | `48998364481` | `150708879651` | SUCCESS — smoke tests only |
+| Chromium Browser E2E | `48998364474` | `150708880015` | SUCCESS |
+
+Five artifacts were downloaded, opened, and checked against GitHub-published SHA-256 digests. Their IDs and digests are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V56.md`
+
+The Pages settings capture confirms:
+
+`Deploy from a branch → main → /(root)`
+
+Therefore the Review branch interface is not the configured Pages publishing source.
+
+Main remains unmodified.
+
+The Review/Main index source difference remains unresolved. The deployed Pages content remains unverified.
+
+Current status:
+
+`SW_001_TO_SW_006 = OPEN`
+
+`DEPLOYMENT_PARITY_FINDING = OPEN`
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+`RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+
+`INDEPENDENT_RUNTIME_SPEC_REVIEW = PENDING`
+
+`HUMAN_DISPOSITION = PENDING`
+
+`HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+No scientific claim, causal claim, or consciousness claim is promoted by this documentation update.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
+
+---
