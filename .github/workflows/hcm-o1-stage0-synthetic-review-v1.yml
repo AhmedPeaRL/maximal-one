@@ -6,6 +6,7 @@ on:
       - review/type1-v4-remediation
     paths:
       - "experiments/hcm_o1/simulator_v1.py"
+      - "experiments/hcm_o1/SYNTHETIC_SIMULATION_SPEC_V1.md"
       - "tests/test_hcm_o1_synthetic_simulation_v1.py"
       - ".github/workflows/hcm-o1-stage0-synthetic-review-v1.yml"
       - "review/**"
