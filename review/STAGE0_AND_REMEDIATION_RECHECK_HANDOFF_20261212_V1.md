@@ -1132,3 +1132,76 @@ The required closure chain remains:
 The project owner retains final human disposition authority.
 
 ---
+
+## 21. Exact-commit evidence update — a8cd3f4
+
+This section supersedes the operational checkpoint reference in Section 20 for the current Review branch head. Section 20 remains preserved as the historical record for its original `8fd4a5a` source snapshot.
+
+**Current Review source snapshot:**
+
+`a8cd3f4385fefbf88a0abbcb12c8c6d708b0782c`
+
+**Parent commit:**
+
+`485b22f5af245c427942043cb2a95594fdff180d`
+
+**Previous exact evidence checkpoint:**
+
+`8fd4a5a910084134d4a097abd6c5b1d8fa34c4c4`
+
+The transition from `8fd4a5a` to `a8cd3f4` contains two documentation paths and no application-code changes.
+
+Six Review-only push-triggered workflows completed successfully against exact source SHA `a8cd3f4385fefbf88a0abbcb12c8c6d708b0782c`.
+
+Run IDs:
+
+- Node Runtime Contract: `49010965445`
+- Static Source Inventory: `49010965460`
+- Static Source Inventory V2 Draft: `49010965462`
+- Market Residue Reference Audit: `49010965524`
+- HCM-O1 Stage 0 Synthetic: `49010965544`
+- Chromium Browser E2E: `49010965400`
+
+All six runs report the Review branch and exact source SHA. Their jobs completed successfully. The V2 Draft workflow is smoke-tests-only and produced no artifact.
+
+Five artifacts were downloaded and opened. Their ZIP SHA-256 values were independently recomputed and matched GitHub-published digests. Artifact IDs and digests are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V58.md`
+
+Bounded interpretation:
+
+- Stage 0 remains synthetic-only.
+- Python and JavaScript inventories remain static analyses.
+- Node Runtime remains mocked.
+- Chromium E2E validates only its declared local CI workload.
+- Market Residue Audit remains `REVIEW_REQUIRED`.
+
+The Main HEAD observed remains:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+The owner reconfirmed Pages source:
+
+`Deploy from a branch → main → /(root)`
+
+Review/Main index source parity remains unestablished. Deployed Pages content remains unverified.
+
+Current statuses:
+
+- `SW-001_TO_SW-006 = OPEN`
+- `DEPLOYMENT_PARITY_FINDING = OPEN`
+- `RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+- `RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+- `INDEPENDENT_RUNTIME_SPEC_REVIEW = PENDING`
+- `HUMAN_DISPOSITION = PENDING`
+- `HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+No Main modification, merge, Pages setting change, deployment-source change, human research, confirmatory analysis, Type-I calibration, or scientific claim promotion is authorized by these results.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
+
+---
