@@ -26,6 +26,8 @@ can generate, preserve, and analyze known synthetic relationships.
 
 It is not evidence about human consciousness.
 
+---
+
 ## 2. Operational Variables
 
 C_sim:
@@ -52,6 +54,8 @@ All variables must remain distinct in the event schema.
 No variable may be described as a direct measurement of
 human subjective experience.
 
+---
+
 ## 3. Candidate Transition Structure
 
 Synthetic report generation:
@@ -76,6 +80,8 @@ R_t -> Y_(t+1)
 
 No direct Y-to-R transition is permitted in the environment
 engine. Environment changes must pass through A or U.
+
+---
 
 ## 4. Required Synthetic Scenarios
 
@@ -129,6 +135,8 @@ events, and controlled timestamp perturbations.
 Purpose:
 Verify data-quality and synchronization safeguards.
 
+---
+
 ## 5. Deterministic Reproducibility
 
 Every simulation run must record:
@@ -152,9 +160,15 @@ Different seeds may produce different sequences.
 Randomness must be generated from an explicit seeded generator.
 No hidden global random state is permitted.
 
-## 6. Event Schema
+---
 
-Every event must contain:
+## 6. Event Envelope and Typed Transition Components
+
+Each simulation tick is represented by a top-level event envelope.
+
+The top-level event type is `SYNTHETIC_TICK`.
+
+Every tick envelope must include:
 
 - event_id
 - run_id
@@ -162,21 +176,89 @@ Every event must contain:
 - tick
 - event_type
 - synthetic_agent_id
+- synthetic_latent_state
+- synthetic_common_driver
 - environment_state_before
-- action_payload, when applicable
-- exogenous_perturbation, when applicable
+- action_payload
+- exogenous_perturbation
 - environment_state_after
 - report_value, when applicable
 - measurement_quality
 - source_component
+- timestamp_ms
+- action_policy_inputs
+- transition_components
 - event_digest
 
-Ticks must be strictly ordered within a run.
+The `transition_components` field must contain exactly two ordered,
+typed components:
 
-Participant-driven changes and exogenous changes must be
-recorded as different event types.
+1. `ACTION_TRANSITION`
+2. `EXOGENOUS_PERTURBATION`
+
+The action component must record:
+
+- component_id
+- event_type = ACTION_TRANSITION
+- state_before
+- action
+- state_after
+
+The exogenous component must record:
+
+- component_id
+- event_type = EXOGENOUS_PERTURBATION
+- state_before
+- perturbation
+- state_after
+
+The required state sequence is:
+
+R_after_action = round(R_before + 0.10 * action, 6)
+
+R_after = round(R_after_action + perturbation, 6)
+
+The following continuity constraints are mandatory:
+
+- Action state_before equals the envelope environment_state_before.
+- Action state_after equals R_after_action.
+- Exogenous state_before equals action state_after.
+- Exogenous perturbation equals the envelope exogenous_perturbation.
+- Exogenous state_after equals the envelope environment_state_after.
+
+The event digest must include the complete transition_components payload.
+
+These are typed components within a tick envelope. They must not be
+misrepresented as independent participant events or as separate
+environment transitions.
 
 No real participant identifier or personal data is permitted.
+
+### Replay markers
+
+A `REPLAYED_EVENT_MARKER` must:
+
+- Have a unique event_id.
+- Reference an existing original event using duplicate_of.
+- Reference an original event, not another replay marker.
+- Occur after the original event in tick order.
+- Preserve the original event payload, including transition_components.
+- Remain distinguishable from a new environment transition.
+
+A replay marker is evidence of a duplicate reference. It is not a
+second action and must not cause the environment state to be applied twice.
+
+### Timestamp anomaly detection
+
+For this synthetic specification:
+
+- Expected timestamp = tick * 1000 milliseconds.
+- Detection tolerance = 250 milliseconds.
+- S4 perturbations must be detected from actual timestamp values.
+- Detected event IDs must equal the IDs carrying the
+  TIMESTAMP_PERTURBATION quality flag.
+
+---
 
 ## 7. Required Software Tests
 
@@ -184,19 +266,27 @@ The implementation must test:
 
 1. Same seed and configuration produce identical digests.
 2. Different seeds are not silently reused.
-3. Event ticks are strictly ordered.
+3. Event ticks are strictly ordered and event IDs are unique.
 4. Every accepted action has a documented transition.
 5. Environment changes cannot bypass the transition function.
-6. Exogenous perturbations remain separately identifiable.
-7. S0 contains no Y input in its action policy.
-8. S1 contains the declared Y input in its action policy.
-9. S2 preserves Z as a common driver without a direct Y input.
-10. S3 does not create a report-to-action pathway.
-11. Missing reports remain explicitly missing.
-12. Duplicate events are detected.
-13. Timestamp perturbations are detected.
-14. Event digests are reproducible.
-15. Synthetic output is explicitly labelled synthetic-only.
+6. Action and exogenous transitions are distinct typed components.
+7. Transition state continuity is exact.
+8. Event digests include transition components.
+9. S0 contains no Y input in its action policy.
+10. S1 contains the declared Y input in its action policy.
+11. S2 preserves Z as a common driver without a direct Y input.
+12. S3 does not create a report-to-action pathway.
+13. Missing reports remain explicitly missing.
+14. Replay markers reference existing original events.
+15. Replay markers cannot reference themselves or another marker.
+16. Replay marker payloads, including transition components, match originals.
+17. Duplicate event IDs are rejected.
+18. Timestamp perturbations are detected from actual timestamp values.
+19. Detected timestamp IDs match explicit quality flags.
+20. Event digests are reproducible.
+21. Synthetic output is explicitly labelled synthetic-only.
+
+---
 
 ## 8. Analysis Boundary
 
@@ -218,6 +308,8 @@ for this software-only stage.
 The purpose is to test the data generator, event schema,
 transition logic, reproducibility, and failure handling.
 
+---
+
 ## 9. Required Output
 
 The initial implementation should produce:
@@ -237,17 +329,24 @@ The evidence package must include:
 - known limitations
 - explicit synthetic-only status
 
+---
+
 ## 10. Stop Conditions
 
-The Stage 0 implementation must remain blocked if:
+Stage 0 must remain blocked if:
 
-- event ordering is not deterministic
-- actions can change the environment outside the declared transition
-- common-driver scenarios are not distinguishable from direct pathways
-- missingness is silently discarded
-- duplicate events are silently accepted
-- synthetic data can be mistaken for human data
-- a scientific claim is inferred from simulation success
+- Transition components are absent, malformed, or out of order.
+- Action and exogenous state continuity fails.
+- Replay markers have missing, self-referential, or chained references.
+- Replay payloads differ from their original events.
+- Duplicate event IDs are accepted.
+- Timestamp anomalies are not detected from actual values.
+- Timestamp detection disagrees with explicit quality flags.
+- Missingness is silently discarded.
+- Synthetic data can be mistaken for human data.
+- A scientific claim is inferred from simulation success.
+
+---
 
 ## 11. Current Disposition
 
