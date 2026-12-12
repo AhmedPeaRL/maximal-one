@@ -419,6 +419,51 @@ class SyntheticSimulationV1Tests(unittest.TestCase):
                 result["event_count"],
             )
 
+    def test_replay_marker_preserves_original_transition_components(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        by_id = {
+            event["event_id"]: event
+            for event in result["events"]
+        }
+
+        markers = [
+            event for event in result["events"]
+            if event["event_type"] == "REPLAYED_EVENT_MARKER"
+        ]
+
+        self.assertGreater(len(markers), 0)
+
+        for marker in markers:
+            original = by_id[marker["duplicate_of"]]
+
+            self.assertEqual(
+                marker["transition_components"],
+                original["transition_components"],
+            )
+
+    def test_replay_markers_do_not_inherit_timestamp_anomalies(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        marker_ids = {
+            event["event_id"]
+            for event in result["events"]
+            if event["event_type"] == "REPLAYED_EVENT_MARKER"
+        }
+
+        detected_ids = {
+            item["event_id"]
+            for item in detect_timestamp_perturbations(
+                result["events"]
+            )
+        }
+
+        self.assertTrue(marker_ids.isdisjoint(detected_ids))
+
 
 if __name__ == "__main__":
     unittest.main()
