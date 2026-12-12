@@ -159,3 +159,84 @@ After the corrective patch and evidence updates are committed, all six review wo
 Intermediate commit runs are not acceptance evidence for the final snapshot.
 
 No Main modification, merge, rebase, cherry-pick, or force update is authorized.
+
+---
+
+## 11. Later exact-commit Stage 0 result — 2026-12-12
+
+This section updates the current evidence status recorded in Sections 8–10 above. The earlier failure record remains preserved as historical evidence for its original source SHA.
+
+Latest reviewed source commit:
+
+`f8543aa26772b3112c91f18a2031cbc13c1cb9e6`
+
+Workflow:
+
+`48924611012`
+
+Job:
+
+`150471914692`
+
+Result:
+
+`SUCCESS`
+
+The workflow checked out the exact pushed commit and verified the Review branch and source SHA.
+
+Simulator tests:
+
+`28 passed, 0 failed`
+
+Synthetic evidence generation: PASS.
+
+Artifact upload: PASS.
+
+Artifact ID:
+
+`16595730014`
+
+Artifact ZIP SHA-256:
+
+`0be362a0163879e077d38f90b38c11e9d26452af8a4ce24d1333d0dc02f1e239`
+
+The artifact identifies source commit `f8543aa26772b3112c91f18a2031cbc13c1cb9e6`, uses seed 42, contains five scenarios and 647 events, and explicitly records synthetic-only status, zero human participants, no human data collection, no confirmatory authorization, and no scientific claim promotion authorization.
+
+Independent inspection of the downloaded artifact rechecked all 647 event digests, event-sequence digests, transition component structure and continuity, replay references and payload equality, timestamp anomaly detection, and scenario input restrictions. No discrepancy was found in those checks.
+
+`STAGE_0 = PASS_WITHIN_DECLARED_SOFTWARE_SCOPE`
+
+This does not establish scientific validity or support the HCM central claim.
+
+---
+
+## 12. Six Review-only workflows on the same source SHA
+
+All six workflows completed successfully on:
+
+`f8543aa26772b3112c91f18a2031cbc13c1cb9e6`
+
+- Static Source Inventory V1 — run `48924610901`, job `150471914036`, artifact `16595220832`.
+- HCM-O1 Stage 0 Synthetic — run `48924611012`, job `150471914692`, artifact `16595730014`.
+- Node Runtime Contract — run `48924610991`, job `150471914206`, artifact `16595215891`.
+- Chromium Browser E2E — run `48924610953`, job `150471914069`, artifact `16595875487`.
+- Market Residue Reference Audit — run `48924610946`, job `150471914171`, artifact `16595720653`.
+- Static Source Inventory V2 Draft — run `48924610939`, job `150471914004`, smoke tests only; no report artifact.
+
+The V2 draft remains smoke-test-only and is not an acceptance-gated complete graph.
+
+All five produced artifacts have been downloaded and their ZIP SHA-256 digests independently recomputed. The V2 draft produced no artifact.
+
+---
+
+## 13. Remaining gates and branch restrictions
+
+`SW-001` through `SW-006` remain OPEN pending independent human review and owner disposition.
+
+Runtime Call-Graphing remains specification-only. Runtime implementation, runtime workflow, and production instrumentation are not authorized.
+
+HCM-O1 construct and measurement feasibility remain in planning. Instrument selection, ethics approval, informed consent, human pilot, endpoint freeze, SESOI freeze, power analysis, and confirmatory analysis remain gated as recorded in V50.
+
+No Main change, merge, rebase, cherry-pick, or force update is authorized.
+
+The next evidence checkpoint must use the exact source SHA observed in the next push-triggered workflow runs. Intermediate commit runs must not be treated as evidence for a later commit.
