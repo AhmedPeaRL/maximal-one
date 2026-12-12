@@ -1,5 +1,6 @@
 import hashlib
 import unittest
+import copy
 
 from experiments.hcm_o1.simulator_v1 import (
     SCENARIOS,
@@ -7,6 +8,7 @@ from experiments.hcm_o1.simulator_v1 import (
     detect_timestamp_perturbations,
     generate_evidence,
     validate_replay_markers,
+    validate_transition_components,
 )
 
 
@@ -335,6 +337,87 @@ class SyntheticSimulationV1Tests(unittest.TestCase):
                 ticks=1,
                 source_commit="a" * 40,
             )
+
+    def test_replay_marker_rejects_transition_component_tampering(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        altered = copy.deepcopy(result["events"])
+
+        marker = next(
+            event for event in altered
+            if event["event_type"] == "REPLAYED_EVENT_MARKER"
+        )
+
+        marker["transition_components"][0]["action"] = 99
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "REPLAY_MARKER_PAYLOAD_MISMATCH:transition_components",
+        ):
+            validate_replay_markers(altered)
+
+    def test_replay_marker_rejects_self_reference(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        altered = copy.deepcopy(result["events"])
+
+        marker = next(
+            event for event in altered
+            if event["event_type"] == "REPLAYED_EVENT_MARKER"
+        )
+
+        marker["duplicate_of"] = marker["event_id"]
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "REPLAY_MARKER_SELF_REFERENCE",
+        ):
+            validate_replay_markers(altered)
+
+    def test_replay_marker_cannot_reference_another_marker(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        altered = copy.deepcopy(result["events"])
+
+        markers = [
+            event for event in altered
+            if event["event_type"] == "REPLAYED_EVENT_MARKER"
+        ]
+
+        markers[1]["duplicate_of"] = markers[0]["event_id"]
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "REPLAY_MARKER_CHAIN_NOT_ALLOWED",
+        ):
+            validate_replay_markers(altered)
+
+    def test_duplicate_event_ids_are_rejected(self):
+        result = self.by_scenario[
+            "S4_MEASUREMENT_NOISE_AND_MISSINGNESS"
+        ]
+
+        altered = copy.deepcopy(result["events"])
+        altered.append(copy.deepcopy(altered[0]))
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "DUPLICATE_EVENT_ID",
+        ):
+            validate_replay_markers(altered)
+
+    def test_transition_component_validator_accepts_all_events(self):
+        for result in self.evidence["scenario_results"]:
+            self.assertEqual(
+                validate_transition_components(result["events"]),
+                result["event_count"],
+    )
 
 
 if __name__ == "__main__":
