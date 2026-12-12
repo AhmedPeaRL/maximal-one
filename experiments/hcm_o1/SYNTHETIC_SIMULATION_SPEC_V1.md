@@ -1,11 +1,11 @@
 # HCM-O1 Synthetic Simulation Specification V1
 
-Status: DRAFT_NOT_FROZEN
-Stage: 0 — SOFTWARE-ONLY SIMULATION
-Human Participants: NONE
-Human Data Collection: NOT AUTHORIZED
-Confirmatory Analysis: NOT AUTHORIZED
-Scientific Claim Promotion: NOT AUTHORIZED
+- Status: DRAFT_NOT_FROZEN
+- Stage: 0 — SOFTWARE-ONLY SIMULATION
+- Human Participants: OWNER
+- Human Data Collection: NOT AUTHORIZED
+- Confirmatory Analysis: NOT AUTHORIZED
+- Scientific Claim Promotion: NOT AUTHORIZED
 
 Parent documents:
 - docs/HCM_CENTRAL_CLAIM_OPERATIONALIZATION_V2.md
