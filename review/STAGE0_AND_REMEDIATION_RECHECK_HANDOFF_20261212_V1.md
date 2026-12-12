@@ -314,3 +314,73 @@ No Main modification, merge, rebase, cherry-pick, or force update is authorized.
 The project owner retains final human disposition authority.
 
 ---
+
+## 15. Later exact-commit checkpoint — 2026-12-12
+
+This section updates the evidence status recorded in Sections 11–14 above. The earlier `1f86e987` checkpoint and all historical evidence remain preserved.
+
+Latest exact source commit checked:
+
+`550ae39f24ba93c95aa60783b807eb66758d841d`
+
+The three commits reviewed in this round added the HCM-O1 construct proposal, V51 evidence register, and a handoff checkpoint. They were documentation changes, not application-code remediation patches.
+
+### 15.1 Six Review-only workflow results
+
+All six jobs checked out and verified the exact Review branch and SHA:
+
+`550ae39f24ba93c95aa60783b807eb66758d841d`
+
+- HCM-O1 Stage 0 Synthetic — run `48934738609`, job `150505211603`, artifact `16599153117`, SUCCESS.
+- Static Source Inventory V2 Draft — run `48934738641`, job `150505212076`, no artifact, SUCCESS — smoke tests only.
+- Static Source Inventory V1 — run `48934738618`, job `150505211668`, artifact `16598853740`, SUCCESS.
+- Node Runtime Contract — run `48934738723`, job `150505212399`, artifact `16599891409`, SUCCESS.
+- Market Residue Reference Audit — run `48934738631`, job `150505211925`, artifact `16599970963`, SUCCESS; audit status remains `REVIEW_REQUIRED`.
+- Chromium Browser E2E — run `48934738629`, job `150505212070`, artifact `16599817045`, SUCCESS.
+
+### 15.2 Independent artifact checks
+
+All five produced ZIP artifacts were downloaded, opened, and SHA-256 checked. Their hashes and scope details are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V52.md`
+
+Stage 0 independent verification:
+- 647/647 event digests matched.
+- 5/5 scenario sequence digests matched.
+- Transition component ordering and state continuity checks passed.
+- Nine timestamp anomalies were independently detected and matched nine explicit quality flags.
+- The artifact remains synthetic-only with zero human participants.
+
+`STAGE_0 = PASS_WITHIN_DECLARED_SOFTWARE_SCOPE`
+
+### 15.3 Important Market Residue clarification
+
+The three executable-source lexical references consist of:
+- One retired fail-closed compatibility entrypoint: `scripts/market_executor.py`.
+- Two self-references inside `scripts/market_residue_audit_v2.py`, the audit implementation itself.
+
+These findings do not demonstrate an active market executor caller. Dynamic resolution and complete runtime caller coverage remain unproven.
+
+`MARKET_RESIDUE_AUDIT = REVIEW_REQUIRED`
+
+### 15.4 Remaining gates
+
+`SW-001` through `SW-006` remain OPEN.
+
+Runtime Call-Graphing remains design-only, pending independent Python and JavaScript review. Runtime implementation, runtime workflow, and production instrumentation remain NOT AUTHORIZED.
+
+HCM-O1 construct dimensions remain provisional and separate. ESM/EMA remains a method candidate, not a validated instrument. DES remains a complementary qualitative candidate. Instrument selection, validation, ethics approval, informed consent, human pilot, endpoint freeze, SESOI freeze, power analysis, and confirmatory analysis remain gated.
+
+Type-I calibration remains NOT AUTHORIZED / NOT FROZEN.
+
+Scientific claim promotion remains NOT AUTHORIZED.
+
+GitHub Pages deployment remains UNVERIFIED.
+
+GitHub compare reports Main HEAD `9749de9253f144eeda9e1b60cb219cfc5f201ecc`, Review ahead by 1,170 and behind by 36, with merge base `a9808bd999a7ad902daf15606272529ca9af4580`.
+
+No Main modification, merge, rebase, cherry-pick, or force update is authorized.
+
+The project owner retains final human disposition authority.
+
+---
