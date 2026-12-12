@@ -142,13 +142,99 @@ def detect_timestamp_perturbations(
     return detected
 
 
+def validate_transition_components(
+    events: list[dict[str, Any]],
+) -> int:
+    seen_component_ids = set()
+
+    for event in events:
+        components = event.get("transition_components")
+
+        if not isinstance(components, list) or len(components) != 2:
+            raise ValueError("INVALID_TRANSITION_COMPONENT_COUNT")
+
+        action_component, exogenous_component = components
+
+        if action_component.get("event_type") != "ACTION_TRANSITION":
+            raise ValueError("INVALID_ACTION_TRANSITION_TYPE")
+
+        if exogenous_component.get("event_type") != "EXOGENOUS_PERTURBATION":
+            raise ValueError("INVALID_EXOGENOUS_TRANSITION_TYPE")
+
+        for component in components:
+            component_id = component.get("component_id")
+
+            if not isinstance(component_id, str) or not component_id:
+                raise ValueError("INVALID_TRANSITION_COMPONENT_ID")
+
+            if component_id in seen_component_ids:
+                raise ValueError("DUPLICATE_TRANSITION_COMPONENT_ID")
+
+            seen_component_ids.add(component_id)
+
+        action_payload = event.get("action_payload")
+
+        if not isinstance(action_payload, dict):
+            raise ValueError("INVALID_ACTION_PAYLOAD")
+
+        action = action_payload.get("action")
+        r_before = event.get("environment_state_before")
+        perturbation = event.get("exogenous_perturbation")
+        r_after = event.get("environment_state_after")
+
+        expected_action_after = rounded(
+            float(r_before) + (0.10 * int(action))
+        )
+
+        if action_component.get("state_before") != rounded(r_before):
+            raise ValueError("ACTION_STATE_BEFORE_MISMATCH")
+
+        if action_component.get("action") != int(action):
+            raise ValueError("ACTION_PAYLOAD_MISMATCH")
+
+        if action_component.get("state_after") != expected_action_after:
+            raise ValueError("ACTION_STATE_AFTER_MISMATCH")
+
+        if (
+            exogenous_component.get("state_before")
+            != action_component.get("state_after")
+        ):
+            raise ValueError("TRANSITION_STATE_CONTINUITY_FAILURE")
+
+        if (
+            exogenous_component.get("perturbation")
+            != rounded(perturbation)
+        ):
+            raise ValueError("EXOGENOUS_PERTURBATION_MISMATCH")
+
+        expected_final_state = rounded(
+            expected_action_after + float(perturbation)
+        )
+
+        if exogenous_component.get("state_after") != expected_final_state:
+            raise ValueError("EXOGENOUS_STATE_AFTER_MISMATCH")
+
+        if rounded(r_after) != expected_final_state:
+            raise ValueError("EVENT_ENVIRONMENT_STATE_MISMATCH")
+
+    return len(events)
+
+
 def validate_replay_markers(
     events: list[dict[str, Any]],
 ) -> int:
-    by_id = {
-        event["event_id"]: event
-        for event in events
-    }
+    by_id = {}
+
+    for event in events:
+        event_id = event.get("event_id")
+
+        if not isinstance(event_id, str) or not event_id:
+            raise ValueError("INVALID_EVENT_ID")
+
+        if event_id in by_id:
+            raise ValueError("DUPLICATE_EVENT_ID")
+
+        by_id[event_id] = event
 
     comparable_fields = (
         "run_id",
@@ -163,20 +249,31 @@ def validate_replay_markers(
         "report_value",
         "source_component",
         "action_policy_inputs",
+        "transition_components",
     )
 
     markers = [
         event for event in events
-        if event["event_type"] == "REPLAYED_EVENT_MARKER"
+        if event.get("event_type") == "REPLAYED_EVENT_MARKER"
     ]
 
     for marker in markers:
-        original = by_id.get(marker.get("duplicate_of"))
+        marker_id = marker["event_id"]
+        original_id = marker.get("duplicate_of")
+
+        if original_id == marker_id:
+            raise ValueError("REPLAY_MARKER_SELF_REFERENCE")
+
+        original = by_id.get(original_id)
 
         if original is None:
-            raise ValueError(
-                "REPLAY_MARKER_ORIGINAL_NOT_FOUND"
-            )
+            raise ValueError("REPLAY_MARKER_ORIGINAL_NOT_FOUND")
+
+        if original.get("event_type") == "REPLAYED_EVENT_MARKER":
+            raise ValueError("REPLAY_MARKER_CHAIN_NOT_ALLOWED")
+
+        if int(original["tick"]) >= int(marker["tick"]):
+            raise ValueError("REPLAY_MARKER_ORDER_INVALID")
 
         for field in comparable_fields:
             if marker.get(field) != original.get(field):
@@ -399,6 +496,33 @@ def generate_evidence(
         ticks_seen = [
             event["tick"] for event in result["events"]
         ]
+        
+        validate_transition_components(result["events"])
+
+        marker_count = validate_replay_markers(result["events"])
+
+        if marker_count != result["duplicate_markers_detected"]:
+            raise RuntimeError("REPLAY_MARKER_COUNT_MISMATCH")
+
+        detected = detect_timestamp_perturbations(
+            result["events"]
+        )
+
+        detected_ids = {
+            item["event_id"] for item in detected
+        }
+
+        flagged_ids = {
+            event["event_id"]
+            for event in result["events"]
+            if "TIMESTAMP_PERTURBATION"
+            in event.get("measurement_quality", "")
+        }
+
+        if detected_ids != flagged_ids:
+            raise RuntimeError(
+                "TIMESTAMP_PERTURBATION_DETECTION_MISMATCH"
+            )
 
         if (
             ticks_seen != sorted(ticks_seen)
