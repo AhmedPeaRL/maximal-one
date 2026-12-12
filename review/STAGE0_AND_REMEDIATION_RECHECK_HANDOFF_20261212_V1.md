@@ -1055,3 +1055,80 @@ The required closure chain remains:
 The project owner retains final human disposition authority.
 
 ---
+
+## 20. Exact-commit evidence update — 8fd4a5a
+
+**Current Review source snapshot:**
+
+`8fd4a5a910084134d4a097abd6c5b1d8fa34c4c4`
+
+**Parent commit:**
+
+`c158a5ec272cd1a5e3468b0a59d6a575a21d0d3e`
+
+**Previous evidence checkpoint:**
+
+`65bd3c04803adc0fee3fb8308100d8968350f04d`
+
+The verified commit chain is:
+
+`65bd3c0 → c158a5e → 8fd4a5a`
+
+Commit `c158a5e` adds the V56 evidence register addendum. Commit `8fd4a5a` updates this handoff. The transition from `65bd3c0` to `8fd4a5a` contains exactly two documentation paths and no application-code changes.
+
+Six Review-only workflows completed successfully against exact source SHA `8fd4a5a910084134d4a097abd6c5b1d8fa34c4c4`:
+
+| Workflow | Run ID | Job ID | Result |
+|---|---:|---:|---|
+| Static Source Inventory V2 Draft | `49008364083` | `150741247753` | SUCCESS — smoke tests only |
+| Chromium Browser E2E | `49008363983` | `150741247502` | SUCCESS |
+| HCM-O1 Stage 0 Synthetic Feasibility | `49008364027` | `150741248101` | SUCCESS |
+| Node Runtime Contract Assurance | `49008364238` | `150741248373` | SUCCESS |
+| Market Residue Reference Audit | `49008363812` | `150741247365` | SUCCESS — REVIEW_REQUIRED |
+| Static Source Inventory | `49008363845` | `150741246580` | SUCCESS |
+
+Five available artifacts were downloaded and opened. Their ZIP SHA-256 values were independently recomputed and matched GitHub-published digests. Their IDs and digests are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V57.md`
+
+The V2 Draft workflow produced no artifact, consistent with its smoke-test-only scope.
+
+The new Stage 0 result remains synthetic-only. Static inventories remain static analyses and do not establish runtime invocation edges. Node Runtime remains mocked. Chromium E2E validates only its declared local CI workload. Market Residue Audit remains `REVIEW_REQUIRED`.
+
+The Pages source remains configured by the owner as:
+
+`Deploy from a branch → main → /(root)`
+
+The Review/Main index source parity gap remains unresolved. Deployed Pages content remains unverified.
+
+Main HEAD observed:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+No Main modification, merge, Pages setting change, or deployment-source change was made.
+
+Current status:
+
+`SW-001_TO_SW-006 = OPEN`
+
+`DEPLOYMENT_PARITY_FINDING = OPEN`
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+`RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+
+`INDEPENDENT_RUNTIME_SPEC_REVIEW = PENDING`
+
+`HUMAN_DISPOSITION = PENDING`
+
+`HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+No scientific, causal, or consciousness claim is promoted by these software results.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
+
+---
