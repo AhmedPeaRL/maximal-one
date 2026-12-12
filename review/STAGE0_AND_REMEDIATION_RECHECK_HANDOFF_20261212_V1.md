@@ -240,3 +240,77 @@ HCM-O1 construct and measurement feasibility remain in planning. Instrument sele
 No Main change, merge, rebase, cherry-pick, or force update is authorized.
 
 The next evidence checkpoint must use the exact source SHA observed in the next push-triggered workflow runs. Intermediate commit runs must not be treated as evidence for a later commit.
+
+---
+
+## 14. Later exact-commit checkpoint — 2026-12-12
+
+This section updates the evidence status recorded in Sections 11–13 above. The earlier `f8543aa` evidence and historical failures remain preserved.
+
+Latest reviewed commit:
+
+`1f86e9873950b4224aff9c286213d8c491a04bef`
+
+Parent commit:
+
+`1f9021dc2c6555895c979474acb77e518473c98f`
+
+The commit modified this handoff file only, adding 81 lines. It did not introduce a new application-code patch.
+
+### 14.1 Six Review-only workflow results
+
+All six workflows were triggered by push and verified the exact Review branch and SHA:
+
+`1f86e9873950b4224aff9c286213d8c491a04bef`
+
+- HCM-O1 Stage 0 Synthetic — run `48930496711`, job `150491310972`, artifact `16597861330`, SUCCESS.
+- Node Runtime Contract — run `48930496710`, job `150491311055`, artifact `16597827403`, SUCCESS.
+- Static Source Inventory V1 — run `48930496720`, job `150491311166`, artifact `16597732832`, SUCCESS.
+- Market Residue Reference Audit — run `48930496676`, job `150491310915`, artifact `16597602603`, SUCCESS; audit disposition remains `REVIEW_REQUIRED`.
+- Chromium Browser E2E — run `48930496792`, job `150491311002`, artifact `16598285868`, SUCCESS.
+- Static Source Inventory V2 Draft — run `48930496665`, job `150491310880`, no artifact, SUCCESS — smoke tests only.
+
+### 14.2 Stage 0 artifact
+
+The downloaded artifact contains 647 events across five synthetic scenarios, seed 42.
+
+Independent rechecking found:
+- All event digests match.
+- All five scenario sequence digests match.
+- Transition component order and state continuity match.
+- Replay marker component payloads match their originals.
+- Nine detected timestamp anomalies match nine explicit quality flags.
+
+The artifact records zero human participants, no human data collection, no confirmatory authorization, and no scientific claim promotion authorization.
+
+`STAGE_0 = PASS_WITHIN_DECLARED_SOFTWARE_SCOPE`
+
+This is not evidence about human consciousness or the HCM central claim.
+
+### 14.3 Artifact integrity
+
+All five produced ZIP artifacts were downloaded and SHA-256 recomputed. Their exact hashes are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261212_V51.md`
+
+The Static V2 Draft produced no artifact and remains smoke-test-only.
+
+### 14.4 Remaining gates
+
+`SW-001` through `SW-006` remain OPEN.
+
+Runtime Call-Graphing remains design-only, pending independent Python and JavaScript review. Runtime implementation, runtime workflow, and production instrumentation remain NOT AUTHORIZED.
+
+HCM-O1 construct dimensions remain provisional. Instrument selection, validation, reliability, ethics approval, informed consent, human pilot, endpoint freeze, SESOI freeze, power analysis, and confirmatory analysis remain gated.
+
+Type-I calibration remains NOT AUTHORIZED / NOT FROZEN.
+
+Scientific claim promotion remains NOT AUTHORIZED.
+
+GitHub Pages deployment remains UNVERIFIED.
+
+No Main modification, merge, rebase, cherry-pick, or force update is authorized.
+
+The project owner retains final human disposition authority.
+
+---
