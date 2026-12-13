@@ -12,6 +12,8 @@
 **Scientific claim promotion:** `NOT AUTHORIZED`  
 **Main modification:** `NOT AUTHORIZED`
 
+---
+
 ## 1. Purpose and preservation
 
 This V2 register supersedes V1 as the current remediation evidence index only.
@@ -21,6 +23,8 @@ The historical file `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_V1.md` must re
 This register records evidence available at the exact reviewed source snapshot. It does not erase historical failures, convert UNKNOWN to NO, or assign a human disposition.
 
 A successful workflow, passing regression suite, static scan, or AI review does not independently close a finding.
+
+---
 
 ## 2. Required closure chain
 
@@ -36,6 +40,8 @@ The following are separate requirements:
 - Independent review must be performed by a qualified human reviewer without an undisclosed material conflict.
 - Final disposition must be recorded by the project owner.
 
+---
+
 ## 3. Current finding matrix
 
 | ID | Finding | Patch / implementation evidence | Regression evidence | Exact-commit rescan | Independent review | Disposition |
@@ -46,6 +52,8 @@ The following are separate requirements:
 | SW-004 | JavaScript module resolution and runtime call graph | Static AST import/export audit; runtime tracing not implemented | Static regression present | Static audit present; runtime graph not established | Pending | OPEN |
 | SW-005 | Browser runtime | Local Chromium E2E harness | Present | Local browser evidence present; deployed Pages unverified | Pending | OPEN |
 | SW-006 | Evidence register | V1 preserved; V2 current index | Documentation consistency review pending | Exact snapshot recorded | Pending | OPEN |
+
+---
 
 ## 4. SW-001 — One-click proof
 
@@ -85,6 +93,8 @@ The proof-status contract is included in this test scope.
 Independent review and project-owner disposition remain pending.
 
 `SW-001 = OPEN`
+
+---
 
 ## 5. SW-002 — Market residue and external dispatch
 
@@ -147,6 +157,8 @@ Independent human review remains pending.
 
 `SW-002 = OPEN`
 
+---
+
 ## 6. SW-003 — System-spine envelope contract
 
 ### Current source
@@ -192,6 +204,8 @@ This does not establish every possible runtime behavior or prove the absence of 
 Independent review remains pending.
 
 `SW-003 = OPEN`
+
+---
 
 ## 7. SW-004 — JavaScript module resolution and runtime call graph
 
@@ -260,6 +274,8 @@ No runtime call-graph workflow is currently authorized or established.
 
 `SW-004 = OPEN`
 
+---
+
 ## 8. SW-005 — Browser runtime
 
 ### Current test identity
@@ -305,6 +321,8 @@ It does not verify GitHub Pages deployment content, Netlify deployment state, or
 
 `SW-005 = OPEN`
 
+---
+
 ## 9. SW-006 — Evidence register integrity
 
 Historical V1 register:
@@ -322,6 +340,8 @@ V2 is the current evidence index. It must remain append-only through subsequent 
 The V2 register does not assign a human disposition. All six findings remain open until the required closure chain is complete.
 
 `SW-006 = OPEN`
+
+---
 
 ## 10. Deployment parity
 
@@ -346,6 +366,8 @@ GitHub Pages source configuration and deployed page content remain unverified.
 No deployment-source change is authorized.
 
 A formal deployment-parity finding must not be registered until the project owner confirms the intended deployment source and scope.
+
+---
 
 ## 11. Independent review status
 
@@ -375,6 +397,8 @@ Any follow-up must identify the current exact source snapshot and specification 
 
 No paid review or implementation commitment is authorized.
 
+---
+
 ## 12. Scientific and governance boundaries
 
 The HCM central claim remains:
@@ -397,6 +421,8 @@ The following remain NOT AUTHORIZED:
 - Production instrumentation.
 - Main modification.
 - Deployment-source changes.
+
+---
 
 ## 13. Global status
 
@@ -429,3 +455,78 @@ The following remain NOT AUTHORIZED:
 `HUMAN_DISPOSITION_AUTHORITY = PROJECT_OWNER`
 
 This register is an evidence index, not a scientific proof or a human disposition.
+
+---
+
+## 14. Exact-commit evidence update — b2deb838 — 2026-12-13
+
+This section updates the operational source checkpoint for the V2 remediation register. Earlier sections remain historical records for the snapshots and evidence they explicitly identify.
+
+**Current exact evidence source:**
+
+`b2deb838e4475e95986e7a6528db52d7d13ee5c8`
+
+**Main HEAD verified:**
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+**Merge base:**
+
+`a9808bd999a7ad902daf15606272529ca9af4580`
+
+The Review branch is 1,187 commits ahead of Main and 36 behind. The branches remain divergent. No merge, rebase, cherry-pick, force update, or synchronization is authorized.
+
+The transition from the previous exact evidence checkpoint `4e855e276e72c61766871fd0befe45b3d9ae8f2a` contains two documentation paths and no application-code changes.
+
+Six Review-only workflows completed successfully against the exact source SHA:
+
+`b2deb838e4475e95986e7a6528db52d7d13ee5c8`
+
+Run IDs:
+
+- Node Runtime Contract: `49041378947`
+- Chromium Browser E2E: `49041378961`
+- Static Source Inventory V2 Draft: `49041378990`
+- Static Source Inventory: `49041378949`
+- Market Residue Reference Audit: `49041378946`
+- HCM-O1 Stage 0 Synthetic: `49041379150`
+
+Five artifacts were downloaded, opened, and independently hashed. Their IDs and SHA-256 digests are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261213_V60.md`
+
+The V2 Draft workflow is smoke-tests-only and produced no artifact.
+
+Bounded interpretation:
+
+- Node Runtime remains mocked.
+- Python and JavaScript inventories remain static analyses.
+- Stage 0 remains synthetic-only.
+- Chromium E2E validates only its declared local CI workload.
+- Market Residue Audit remains `REVIEW_REQUIRED`.
+- Runtime Call-Graphing remains `NOT_ESTABLISHED`.
+- Deployed GitHub Pages content remains `UNVERIFIED`.
+
+Current finding statuses:
+
+- `SW-001 = OPEN`
+- `SW-002 = OPEN`
+- `SW-003 = OPEN`
+- `SW-004 = OPEN`
+- `SW-005 = OPEN`
+- `SW-006 = OPEN`
+- `DEPLOYMENT_PARITY_FINDING = OPEN`
+
+The Python and JavaScript independent Runtime Call-Graphing reviews remain pending. AI technical review does not satisfy the independent human-review requirement.
+
+The HCM central claim remains `UNDER_INVESTIGATION`.
+
+No scientific claim promotion, Type-I calibration or freeze, human research, runtime call-graph implementation, production instrumentation, Main modification, Pages source modification, or deployment-source change is authorized.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
+
+---
