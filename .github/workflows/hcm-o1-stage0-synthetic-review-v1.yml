@@ -10,6 +10,7 @@ on:
       - "tests/test_hcm_o1_synthetic_simulation_v1.py"
       - ".github/workflows/hcm-o1-stage0-synthetic-review-v1.yml"
       - "review/**"
+      - "docs/assurance/**"
 
 permissions:
   contents: read
