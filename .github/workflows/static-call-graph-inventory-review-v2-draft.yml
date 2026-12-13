@@ -10,6 +10,9 @@ on:
       - ".github/workflows/static-call-graph-inventory-review-v2-draft.yml"
       - "review/**"
       - "docs/assurance/**"
+      - ".github/workflows/browser-runtime-assurance-review-v1.yml"
+      - ".github/workflows/chromium-browser-e2e-review-v1.yml"
+      - ".github/workflows/hcm-o1-stage0-synthetic-review-v1.yml"
 permissions:
   contents: read
 concurrency:
