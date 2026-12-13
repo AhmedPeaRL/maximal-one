@@ -1,0 +1,285 @@
+name: Pages Deployment Parity (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - ".github/workflows/pages-deployed-parity-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-deployed-parity-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pages-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact Review commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact Review identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Capture exact current Main source
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git fetch --no-tags --depth=1 origin main
+
+          MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+
+          [[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          git show \
+            "$MAIN_SHA:index.html" \
+            > "$RUNNER_TEMP/main-index.html"
+
+          git show \
+            "$MAIN_SHA:public/one-click-proof.html" \
+            > "$RUNNER_TEMP/main-one-click-proof.html"
+
+          if git cat-file -e \
+            "$MAIN_SHA:public/repro_bundle/canonical_report.json" \
+            2>/dev/null; then
+            MAIN_REPRO_BUNDLE_PRESENT=true
+          else
+            MAIN_REPRO_BUNDLE_PRESENT=false
+          fi
+
+          echo "MAIN_SHA=$MAIN_SHA" >> "$GITHUB_ENV"
+          echo "MAIN_REPRO_BUNDLE_PRESENT=$MAIN_REPRO_BUNDLE_PRESENT" \
+            >> "$GITHUB_ENV"
+
+      - name: Check deployed Pages using GET only
+        shell: bash
+        env:
+          BASE_URL: https://ahmedpearl.github.io/maximal-one/
+          REVIEW_SHA: ${{ github.sha }}
+          MAIN_SHA: ${{ env.MAIN_SHA }}
+          MAIN_REPRO_BUNDLE_PRESENT: ${{ env.MAIN_REPRO_BUNDLE_PRESENT }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts
+
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urljoin
+          from urllib.request import Request, urlopen
+
+          base = os.environ["BASE_URL"].rstrip("/") + "/"
+          runner_temp = Path(os.environ["RUNNER_TEMP"])
+
+          expected_index = (
+              runner_temp / "main-index.html"
+          ).read_bytes()
+
+          expected_proof = (
+              runner_temp / "main-one-click-proof.html"
+          ).read_bytes()
+
+          def get_url(path):
+              url = urljoin(base, path)
+
+              request = Request(
+                  url,
+                  headers={
+                      "User-Agent":
+                          "maximal-one-pages-parity-review/1.0"
+                  },
+                  method="GET"
+              )
+
+              try:
+                  with urlopen(request, timeout=30) as response:
+                      body = response.read()
+
+                      return {
+                          "url": url,
+                          "final_url": response.geturl(),
+                          "method": "GET",
+                          "status": response.status,
+                          "content_type":
+                              response.headers.get_content_type(),
+                          "body_bytes": len(body),
+                          "body_sha256":
+                              hashlib.sha256(body).hexdigest(),
+                          "body": body
+                      }
+
+              except HTTPError as error:
+                  body = error.read()
+
+                  return {
+                      "url": url,
+                      "final_url": error.geturl(),
+                      "method": "GET",
+                      "status": error.code,
+                      "content_type":
+                          error.headers.get_content_type(),
+                      "body_bytes": len(body),
+                      "body_sha256":
+                          hashlib.sha256(body).hexdigest(),
+                      "body": body
+                  }
+
+              except (URLError, TimeoutError) as error:
+                  return {
+                      "url": url,
+                      "method": "GET",
+                      "status": None,
+                      "error": str(error),
+                      "body": b""
+                  }
+
+          routes = [
+              "",
+              "public/one-click-proof.html",
+              "public/verify.html",
+              "orientation/",
+              "scientific/",
+              "docs/",
+              "core-scientific/simulation/"
+          ]
+
+          results = []
+
+          for route in routes:
+              result = get_url(route)
+
+              results.append({
+                  key: value
+                  for key, value in result.items()
+                  if key != "body"
+              })
+
+          root = get_url("")
+          proof = get_url("public/one-click-proof.html")
+
+          proof_report = get_url(
+              "public/repro_bundle/canonical_report.json"
+          )
+
+          root_parity = (
+              root["status"] == 200
+              and root["body"] == expected_index
+          )
+
+          proof_parity = (
+              proof["status"] == 200
+              and proof["body"] == expected_proof
+          )
+
+          all_routes_ok = all(
+              item.get("status") == 200
+              and item.get("content_type") == "text/html"
+              for item in results
+          )
+
+          proof_resource_ok = (
+              proof_report["status"] == 200
+          )
+
+          passed = (
+              root_parity
+              and proof_parity
+              and all_routes_ok
+              and proof_resource_ok
+          )
+
+          report = {
+              "schema": "HCM_PAGES_DEPLOYED_PARITY_V1",
+              "generated_at_utc":
+                  datetime.now(timezone.utc).isoformat(),
+              "review_source_commit":
+                  os.environ["REVIEW_SHA"],
+              "main_source_commit":
+                  os.environ["MAIN_SHA"],
+              "main_repro_bundle_tracked":
+                  os.environ["MAIN_REPRO_BUNDLE_PRESENT"] == "true",
+              "base_url": base,
+              "routes": results,
+              "main_index_sha256":
+                  hashlib.sha256(expected_index).hexdigest(),
+              "deployed_index_sha256":
+                  root.get("body_sha256"),
+              "index_parity": root_parity,
+              "main_proof_page_sha256":
+                  hashlib.sha256(expected_proof).hexdigest(),
+              "deployed_proof_page_sha256":
+                  proof.get("body_sha256"),
+              "proof_page_parity": proof_parity,
+              "proof_report_resource": {
+                  "status": proof_report["status"],
+                  "url": proof_report["url"]
+              },
+              "proof_resource_present": proof_resource_ok,
+              "all_routes_http_200_html": all_routes_ok,
+              "mutating_requests_sent": 0,
+              "browser_execution_performed": False,
+              "status": "PASS" if passed else "REVIEW_REQUIRED",
+              "decision":
+                  "DEPLOYED_PARITY_AND_PROOF_RESOURCE_VERIFIED"
+                  if passed
+                  else
+                  "DO_NOT_CLAIM_DEPLOYED_PARITY_OR_PROOF",
+              "limitations": [
+                  "HTTP GET-only verification.",
+                  "No browser JavaScript execution.",
+                  "No interactive controls were clicked.",
+                  "No POST or other mutating request was sent.",
+                  "This does not replace deployed Chromium E2E."
+              ]
+          }
+
+          Path(
+              "artifacts/pages_deployed_parity_v1.json"
+          ).write_text(
+              json.dumps(report, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          print(json.dumps(report, indent=2))
+
+          if not passed:
+              raise SystemExit(
+                  "Pages deployment parity requires review."
+              )
+          PY
+
+      - name: Upload Pages parity evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pages-deployed-parity-${{ github.run_id }}
+          path: artifacts/pages_deployed_parity_v1.json
+          if-no-files-found: error
+          retention-days: 90
