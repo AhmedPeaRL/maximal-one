@@ -1330,3 +1330,130 @@ The required closure chain remains:
 `MAIN_MODIFICATION = NOT_AUTHORIZED`
 
 This section records bounded software and evidence status only.
+
+---
+
+## 23. Exact-commit evidence update — b2deb838 — 2026-12-13
+
+This section supersedes Section 22 as the current operational evidence reference. Sections 1–22 remain preserved as historical records for their respective source checkpoints.
+
+### 23.1 Source identity
+
+Current exact evidence source:
+
+`b2deb838e4475e95986e7a6528db52d7d13ee5c8`
+
+Previous exact evidence checkpoint:
+
+`4e855e276e72c61766871fd0befe45b3d9ae8f2a`
+
+The transition contains two commits and two documentation paths. No application-code change was introduced.
+
+Main HEAD remains:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+Review and Main remain divergent: 1,187 ahead and 36 behind, with merge base `a9808bd999a7ad902daf15606272529ca9af4580`.
+
+No merge, rebase, cherry-pick, force update, or synchronization is authorized.
+
+### 23.2 Exact-commit workflows
+
+Six Review-only push-triggered workflows completed successfully against exact source SHA:
+
+`b2deb838e4475e95986e7a6528db52d7d13ee5c8`
+
+Run IDs:
+
+- Node Runtime Contract: `49041378947`
+- Chromium Browser E2E: `49041378961`
+- Static Source Inventory V2 Draft: `49041378990`
+- Static Source Inventory: `49041378949`
+- Market Residue Reference Audit: `49041378946`
+- HCM-O1 Stage 0 Synthetic: `49041379150`
+
+Five artifacts were downloaded, opened, and independently hashed. Their IDs and digests are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261213_V60.md`
+
+The V2 Draft workflow produced no artifact because it is smoke-tests-only.
+
+No manual workflow dispatch was required.
+
+### 23.3 Bounded interpretation
+
+- Node Runtime remains mocked.
+- Python and JavaScript inventories remain static analyses.
+- Stage 0 remains synthetic-only.
+- Chromium E2E validates only its declared local CI workload.
+- Market Residue Audit remains `REVIEW_REQUIRED`.
+- Runtime Call-Graphing remains `NOT_ESTABLISHED`.
+- Deployed GitHub Pages content remains `UNVERIFIED`.
+
+These results do not establish consciousness, real-world causal effects, or the central HCM scientific claim.
+
+### 23.4 Main and GitHub Pages boundary
+
+The owner reconfirmed:
+
+`Deploy from a branch → main → /(root)`
+
+Review and Main root `index.html` remain materially different.
+
+The deployed Pages content could not be independently verified.
+
+Current statuses:
+
+`GITHUB_PAGES_SOURCE = MAIN_ROOT` — owner-reconfirmed
+
+`REVIEW_MAIN_INDEX_PARITY = NOT_ESTABLISHED`
+
+`DEPLOYED_PAGES_CONTENT = UNVERIFIED`
+
+`DEPLOYMENT_PARITY_FINDING = OPEN`
+
+No Main modification, Pages setting change, or deployment-source change is authorized.
+
+### 23.5 Independent review and disposition
+
+The Python and JavaScript reviewer follow-ups sent on 2026-12-12 remain unanswered as of the 2026-12-13 Gmail inspection.
+
+Reassess between 2026-12-20 and 2026-12-22, or earlier if a reviewer replies.
+
+The existing reviewer scope covers Runtime Call-Graphing specification V2 and its fixtures only. It does not independently review all six software findings.
+
+All findings remain OPEN. No human disposition is assigned by this section.
+
+The project owner retains final human disposition authority.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+### 23.6 Current status
+
+`LATEST_EXACT_EVIDENCE_SOURCE = b2deb838e4475e95986e7a6528db52d7d13ee5c8`
+
+`EXACT_COMMIT_WORKFLOWS = 6_SUCCESSFUL`
+
+`EXACT_COMMIT_ARTIFACTS = 5_DOWNLOADED_OPENED_AND_HASH_VERIFIED`
+
+`SW_001_TO_SW_006 = OPEN`
+
+`DEPLOYMENT_PARITY_FINDING = OPEN`
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+
+`RUNTIME_IMPLEMENTATION = NOT_AUTHORIZED`
+
+`INDEPENDENT_RUNTIME_SPEC_REVIEW = PENDING`
+
+`HUMAN_DISPOSITION = PENDING`
+
+`HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+`SCIENTIFIC_CLAIM_PROMOTION = NOT_AUTHORIZED`
+
+`MAIN_MODIFICATION = NOT_AUTHORIZED`
+
+This section records bounded software and evidence status only.
