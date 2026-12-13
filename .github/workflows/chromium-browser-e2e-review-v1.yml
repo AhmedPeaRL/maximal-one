@@ -14,6 +14,9 @@ on:
       - "docs/assurance/**"
       - "tests/chromium_browser_e2e.test.mjs"
       - ".github/workflows/chromium-browser-e2e-review-v1.yml"
+      - ".github/workflows/browser-runtime-assurance-review-v1.yml"
+      - ".github/workflows/hcm-o1-stage0-synthetic-review-v1.yml"
+      - ".github/workflows/static-call-graph-inventory-review-v2-draft.yml"
 
 permissions:
   contents: read
