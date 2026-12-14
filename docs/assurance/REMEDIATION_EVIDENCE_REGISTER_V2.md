@@ -530,3 +530,64 @@ The required closure chain remains:
 The project owner retains final human disposition authority.
 
 ---
+
+## 15. Exact-commit evidence update — 45dda8e — 2026-12-14
+
+The current Review-branch exact evidence checkpoint is:
+
+`45dda8e84fd9305abf8827aa3bac320c7a01a8db`
+
+Parent:
+
+`f0a0638e1045e62fd390a030d7dbcdada4c3fe92`
+
+Main HEAD remains:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+The commit adds only the V53 evidence addendum and contains no application-source changes.
+
+Six Review-only workflows completed against the exact source commit:
+
+- Node Runtime Contract: `49234139961`
+- Local Chromium Browser E2E: `49234139930`
+- Static Source Inventory: `49234139870`
+- Market Residue Reference Audit: `49234139915`
+- HCM-O1 Stage 0 Synthetic: `49234140000`
+- Static Source Inventory V2 Draft smoke test: `49234139990`
+
+Five ZIP artifacts were downloaded, opened, and independently SHA-256 checked. The detailed run/job/artifact identities, digests, outcomes, limitations, deployment boundary, and finding statuses are recorded in:
+
+`docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261214_V54.md`
+
+Bounded interpretation:
+
+- Node Runtime Contract passed only within `NODE_MOCKED_RUNTIME`.
+- Local Chromium passed only for its declared local CI workload.
+- Static inventories remain static analysis, not runtime call-graph evidence.
+- Market Residue Audit remains `REVIEW_REQUIRED`.
+- HCM-O1 remains synthetic-only.
+- The Static Inventory V2 Draft workflow produced smoke-test results only and no artifact.
+- Deployed GitHub Pages parity remains unverified at this checkpoint.
+- Runtime Call-Graphing remains `NOT_ESTABLISHED`.
+- Independent human reviews remain pending.
+- Type-I V4 remains `NOT_FROZEN`; `alpha_max = NOT_SET`.
+- The HCM central claim remains `UNDER_INVESTIGATION`.
+
+Current finding statuses:
+
+- `SW-001 = OPEN`
+- `SW-002 = OPEN`
+- `SW-003 = OPEN`
+- `SW-004 = OPEN`
+- `SW-005 = OPEN`
+- `SW-006 = OPEN`
+- `DEPLOYMENT_PARITY = OPEN`
+
+No scientific claim promotion, Type-I freeze, confirmatory execution, runtime tracer implementation, production instrumentation, Main modification, or Pages-source change is authorized.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
