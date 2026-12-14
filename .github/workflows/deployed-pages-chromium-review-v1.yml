@@ -1,0 +1,303 @@
+name: Deployed Pages Chromium E2E (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - ".github/workflows/deployed-pages-chromium-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployed-pages-chromium-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deployed-chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout exact Review commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact Review identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Install isolated Playwright environment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 -m venv .venv
+
+          .venv/bin/python -m pip install \
+            --disable-pip-version-check \
+            playwright==1.55.0
+
+          .venv/bin/python -m playwright install \
+            --with-deps chromium
+
+      - name: Run deployed Chromium checks
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          BASE_URL: https://ahmedpearl.github.io/maximal-one/
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts
+
+          .venv/bin/python - <<'PY'
+          import importlib.metadata
+          import json
+          import os
+          import platform
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          from playwright.sync_api import sync_playwright
+
+          base = os.environ["BASE_URL"].rstrip("/") + "/"
+
+          routes = [
+              "",
+              "public/one-click-proof.html",
+              "public/verify.html",
+              "orientation/",
+              "scientific/",
+              "docs/",
+              "core-scientific/simulation/"
+          ]
+
+          report = {
+              "schema": "HCM_DEPLOYED_CHROMIUM_E2E_V1",
+              "generated_at_utc": datetime.now(
+                  timezone.utc
+              ).isoformat(),
+              "source_commit": os.environ["EXPECTED_SHA"],
+              "base_url": base,
+              "python_version": sys.version,
+              "platform": platform.platform(),
+              "playwright_version": importlib.metadata.version(
+                  "playwright"
+              ),
+              "browser": {},
+              "routes": [],
+              "requests": [],
+              "responses": [],
+              "failed_requests": [],
+              "console_errors": [],
+              "page_errors": [],
+              "external_requests": [],
+              "non_get_requests": [],
+              "controls_clicked": 0,
+              "mutating_requests_sent": 0,
+              "browser_interaction_performed": False
+          }
+
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch(
+                  headless=True
+              )
+
+              report["browser"] = {
+                  "name": "chromium",
+                  "version": browser.version
+              }
+
+              for route in routes:
+                  url = base + route
+                  page = browser.new_page()
+
+                  page_requests = []
+                  page_responses = []
+                  page_failed = []
+                  page_console = []
+                  page_errors = []
+
+                  page.on(
+                      "request",
+                      lambda request: page_requests.append({
+                          "url": request.url,
+                          "method": request.method,
+                          "resource_type": request.resource_type
+                      })
+                  )
+
+                  page.on(
+                      "response",
+                      lambda response: page_responses.append({
+                          "url": response.url,
+                          "status": response.status,
+                          "content_type": response.headers.get(
+                              "content-type", ""
+                          )
+                      })
+                  )
+
+                  page.on(
+                      "requestfailed",
+                      lambda request: page_failed.append({
+                          "url": request.url,
+                          "method": request.method,
+                          "failure": request.failure
+                      })
+                  )
+
+                  page.on(
+                      "console",
+                      lambda message: page_console.append({
+                          "type": message.type,
+                          "text": message.text
+                      }) if message.type == "error" else None
+                  )
+
+                  page.on(
+                      "pageerror",
+                      lambda error: page_errors.append(str(error))
+                  )
+
+                  navigation = {
+                      "route": route,
+                      "url": url,
+                      "status": None,
+                      "content_type": None,
+                      "title": None,
+                      "navigation_error": None
+                  }
+
+                  try:
+                      response = page.goto(
+                          url,
+                          wait_until="domcontentloaded",
+                          timeout=30000
+                      )
+
+                      if response is not None:
+                          navigation["status"] = response.status
+                          navigation["content_type"] = (
+                              response.headers.get(
+                                  "content-type", ""
+                              )
+                          )
+
+                      navigation["title"] = page.title()
+
+                      page.wait_for_timeout(750)
+
+                  except Exception as error:
+                      navigation["navigation_error"] = str(error)
+
+                  report["routes"].append(navigation)
+                  report["requests"].extend(page_requests)
+                  report["responses"].extend(page_responses)
+                  report["failed_requests"].extend(page_failed)
+                  report["console_errors"].extend(page_console)
+                  report["page_errors"].extend(page_errors)
+
+                  page.close()
+
+              browser.close()
+
+          for request in report["requests"]:
+              if request["method"].upper() != "GET":
+                  report["non_get_requests"].append(request)
+
+              host = urlparse(request["url"]).hostname or ""
+
+              if host != "ahmedpearl.github.io":
+                  report["external_requests"].append(request)
+
+          report["mutating_requests_sent"] = len(
+              report["non_get_requests"]
+          )
+
+          routes_ok = all(
+              item["status"] == 200
+              and "text/html" in (item["content_type"] or "")
+              and item["navigation_error"] is None
+              for item in report["routes"]
+          )
+
+          methods_ok = (
+              report["mutating_requests_sent"] == 0
+          )
+
+          runtime_ok = (
+              len(report["console_errors"]) == 0
+              and len(report["page_errors"]) == 0
+              and len(report["failed_requests"]) == 0
+          )
+
+          report["route_availability"] = (
+              "PASS" if routes_ok else "REVIEW_REQUIRED"
+          )
+
+          report["request_method_boundary"] = (
+              "PASS" if methods_ok else "REVIEW_REQUIRED"
+          )
+
+          report["browser_runtime_status"] = (
+              "PASS" if runtime_ok else "REVIEW_REQUIRED"
+          )
+
+          report["status"] = (
+              "PASS"
+              if routes_ok and methods_ok and runtime_ok
+              else "REVIEW_REQUIRED"
+          )
+
+          report["limitations"] = [
+              "This test navigates deployed pages only.",
+              "No interactive controls are clicked.",
+              "No POST or other mutating request is authorized.",
+              "Observed network behavior is limited to these routes "
+              "and this browser session.",
+              "This is browser evidence, not scientific evidence.",
+              "This does not establish complete absence of dynamic "
+              "or environment-dependent behavior."
+          ]
+
+          Path(
+              "artifacts/deployed_chromium_e2e_v1.json"
+          ).write_text(
+              json.dumps(report, indent=2) + "\n",
+              encoding="utf-8"
+          )
+
+          print(json.dumps(report, indent=2))
+
+          if report["status"] != "PASS":
+              raise SystemExit(
+                  "Deployed Chromium review requires investigation."
+              )
+          PY
+
+      - name: Upload deployed Chromium evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: deployed-chromium-e2e-${{ github.run_id }}
+          path: artifacts/deployed_chromium_e2e_v1.json
+          if-no-files-found: error
+          retention-days: 90
