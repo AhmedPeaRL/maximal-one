@@ -845,3 +845,76 @@ The required closure chain remains:
 `Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
 
 The project owner retains final human disposition authority.
+
+---
+
+## 20. V59 Type-I inventory and exact-snapshot update — 2026-12-14
+
+This section supersedes Section 19 as the latest governance checkpoint. It records the exact Review source snapshot and evidence examined by V59.
+
+Exact Review source snapshot:
+
+`41b3b45f14a23fee841047348f218223a608ac0d`
+
+Main comparison commit:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+Both branch heads were verified. The Review branch is 1,215 commits ahead and 36 commits behind Main, with merge base `a9808bd999a7ad902daf15606272529ca9af4580`. The two documentation commits leading to this snapshot have valid GitHub verification and modify documentation only.
+
+### 20.1 Automatic workflow evidence
+
+Six Review-only push workflows completed successfully on each documentation commit, for twelve successful runs total.
+
+Ten associated ZIP artifacts were downloaded, opened, and passed ZIP integrity checks. Their local SHA-256 digests matched GitHub artifact metadata. The two Static Source Inventory V2 Draft runs produced no artifact and remain smoke-tests-only.
+
+The V59 addendum contains the exact run IDs, artifact IDs, sizes, and digests.
+
+### 20.2 Governance inventory
+
+Read-only governance inventory:
+- Run: `49373722124`
+- Job: `151953214428`
+- Artifact: `16801551003`
+- Artifact SHA-256: `c1c7874f0f9f2fb09245ca3737981bcbc32fcc7ce5660fb730a51add09bec8a0`
+- Inventory JSON SHA-256: `7b07d046294289b32a9c841950e05a49817006fc2fbc263a83185af7ffef8148`
+
+The inventory binds target commit `41b3b45...` to Main commit `9749de...`.
+
+It contains 10,439 Review occurrences and 943 Main occurrences. Both ledgers reconcile by occurrence identity, with no missing or duplicate IDs. Reconciliation grants no classification or execution authority.
+
+All Review and Main records remain `UNKNOWN` and `OPEN`.
+
+Three execution-capable candidate occurrences were identified in two workflow files. The relevant runtime-pilot and cross-runner workflows are currently `disabled_manually`. The candidates remain unadjudicated and open.
+
+### 20.3 Exact review snapshot
+
+Read-only exact snapshot:
+- Run: `49374000531`
+- Job: `151954221961`
+- Artifact: `16799924137`
+- Artifact SHA-256: `f06b1d52db59be71a61402ff4f3f9d0575a5362c54c4730c65e8d6ac822d8dab`
+- Snapshot manifest SHA-256: `46ad01ad41fcf5b4f6a4e146ba25d0f76fb4f8ac64ea8931d5a8389cdb5760bf`
+- Self-contained ZIP SHA-256: `8b17056e9051cf58acd644a64e89f391fe6a4be0ebe496b65adffe699dc1afe8`
+
+All four required snapshot inputs were verified in the job log. The snapshot certificate confirms target, inventory source, and snapshot commit identity. It records 565 selected files and 565 present files, no missing required or scope paths, and zero manual-adjudication overlay records.
+
+All 568 file hashes in the self-contained archive were verified.
+
+### 20.4 Scientific and governance disposition
+
+The Type-I V4 candidate remains `DRAFT_PENDING_REMEDIATION_AND_INDEPENDENT_REVIEW`, `NOT_FROZEN`, with `alpha_max = NOT_SET`. The freeze decision remains `NOT_APPROVED`; execution authorization remains `NOT_AUTHORIZED`.
+
+HCM-O1 remains synthetic-only. The operationalization is not preregistered; the report instrument and its validity are not established; the primary endpoint, smallest effect of interest, and power analysis are not frozen. The operational pathway remains action-mediated and does not establish a direct `C* → R` effect.
+
+Main and Review `index.html` remain different. The owner reports that Pages continues to deploy from Main at `/(root)`. No fresh deployed Pages test was completed in this review.
+
+No substantive human reviewer response was found in the inspected Gmail results. The planned follow-up window remains December 20–22, 2026.
+
+No finding is closed by this section. No manual adjudication, Type-I freeze, formal calibration, confirmatory execution, human-data collection, Main modification, Pages change, endpoint execution, deployment, or scientific claim promotion is authorized.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
