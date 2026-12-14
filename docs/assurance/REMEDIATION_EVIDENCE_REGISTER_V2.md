@@ -591,3 +591,56 @@ The required closure chain remains:
 `Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
 
 The project owner retains final human disposition authority.
+
+---
+
+## 16. Deployed Pages and Vercel recheck — 4fc3058 — 2026-12-14
+
+The current Review-branch checkpoint is:
+
+`4fc305882884ff22b4f361f60b27538304a1260e`
+
+GitHub confirmed that this commit is identical to the Review branch HEAD at inspection.
+
+Main HEAD:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+The branches remain diverged: Review is 1,207 commits ahead and 36 behind Main.
+
+Three push-triggered workflows ran against the exact Review commit:
+
+- Pages Deployment Parity: `49348332207` — `REVIEW_REQUIRED`.
+- Deployed Pages Chromium E2E: `49348332141` — `REVIEW_REQUIRED`.
+- Static Source Inventory: `49348332292` — `SUCCESS_WITHIN_STATIC_SCOPE`.
+
+The Pages parity report confirmed that the deployed root and proof-page bytes matched Main. The canonical proof report resource returned HTTP 404. The parity workflow therefore did not establish a complete proof-resource or deployment pass.
+
+The deployed Chromium report recorded eight HTTP 404 resource responses, eight console errors, three uncaught JavaScript errors, one external Chart.js CDN request, and zero mutating requests. No interactive controls were clicked.
+
+The static inventory completed successfully within its declared static-analysis scope. It does not establish a runtime call graph.
+
+A read-only Vercel inspection found the linked `maximal-one` project with `live = false`. The latest Production deployment from Main and latest Review Preview deployment were both `CANCELED` because the configured Ignored Build Step skipped their builds. No active Vercel deployment was found in the inspected records.
+
+Main source still contains six POST call sites. Main `api/dispatch.js`, `api/reproduce.js`, and `api/challenge.js` contain serverless-style code capable of outbound GitHub repository-dispatch requests if deployed in a compatible environment with the required credentials. The corresponding Review handlers are fail-closed HTTP 410 responses. Actual Main API deployment and reachability remain unverified. No POST request was sent.
+
+Current findings remain:
+
+- `SW-001 = OPEN`
+- `SW-002 = OPEN`
+- `SW-003 = OPEN`
+- `SW-004 = OPEN`
+- `SW-005 = OPEN`
+- `SW-006 = OPEN`
+- `DEPLOYMENT_PARITY = OPEN`
+- `RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+- `TYPE1_CALIBRATION = NOT_FROZEN`
+- `HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+No source finding is closed by these results. No Main modification, Pages-source change, Vercel deployment/promotion, confirmatory analysis, Type-I freeze, or scientific claim promotion is authorized.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
