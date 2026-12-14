@@ -787,3 +787,61 @@ The required closure chain remains:
 `Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
 
 The project owner retains final human disposition authority.
+
+---
+
+## 19. V58 exact-commit and governance update — 2026-12-14
+
+This section records the exact Review snapshot examined by V58:
+
+`c0d0f9988e14149a5d4a1c03b09449825417ab3f`
+
+The immediately preceding documentation commit is:
+
+`7f7a9783002032f8fcfcdb2f70a52c1adffd629e`
+
+Both commits have valid GitHub commit verification. Commit `7f7a978...` adds only the V57 evidence addendum. Commit `c0d0f99...` appends Section 18 only. Neither modifies application source or workflow files.
+
+Main remains:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+The merge base remains:
+
+`a9808bd999a7ad902daf15606272529ca9af4580`
+
+The branches remain diverged: Review is 1,213 commits ahead and 36 commits behind Main.
+
+Section 18 is retained as a historical checkpoint. Its earlier `7ce143f...` current-pointer statement is superseded by this Section 19 and V58 for the reviewed snapshot.
+
+Six Review-only push workflows completed successfully against each of the two documentation commits. All twelve jobs completed with `success`.
+
+Ten associated ZIP artifacts were downloaded, opened, and passed ZIP integrity checks. Their locally computed SHA-256 values matched the SHA-256 digests returned by GitHub artifact metadata. The Static Source Inventory V2 Draft jobs produced no artifact and remain smoke-tests-only.
+
+The V58 addendum records the exact run IDs, artifact IDs, sizes, and digests, together with the bounded Chromium, static inventory, Node runtime, synthetic feasibility, and Market Residue results.
+
+The current technical boundaries remain:
+
+- Local Chromium passed seven declared routes on the exact Review checkout; deployed Pages was not tested by that run.
+- Python static inventory remains `STATIC_AST_ONLY_NO_IMPORT_EXECUTION`.
+- JavaScript static inventory and AST import/export audit do not establish a complete runtime call graph.
+- Node runtime evidence remains `NODE_MOCKED_RUNTIME`.
+- HCM-O1 remains synthetic-only, with zero human participants and no confirmatory authority.
+- Market Residue remains `REVIEW_REQUIRED`; `SW-002` remains `OPEN`.
+- `RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`.
+
+Main and Review `index.html` remain materially different. The owner reports that Pages continues to deploy from Main at `/(root)`. Main retains external-action UI paths requiring a separate AppSec/Serverless review. No endpoint execution or mutating request was performed.
+
+The HCM central claim remains `UNDER_INVESTIGATION`. The operationalization draft is not preregistered; the report instrument and its validity are not established; the primary endpoint, smallest effect of interest, and power analysis are not frozen; the current HCM-O1 path is action-mediated and does not establish a direct `C* → R` effect.
+
+Type-I V4 remains `NOT_FROZEN`, with no approved acceptance rule or numerical `alpha_max`. Confirmatory execution remains unauthorized.
+
+No new independent human reviewer response was found after the two follow-ups sent on 2026-12-12. The planned follow-up window remains 2026-12-20 through 2026-12-22.
+
+No finding is closed by this section. No Main modification, Pages change, deployment, endpoint execution, human-data collection, Type-I freeze, confirmatory analysis, or scientific claim promotion is authorized.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
