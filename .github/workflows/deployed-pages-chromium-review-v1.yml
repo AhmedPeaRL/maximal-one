@@ -6,6 +6,7 @@ on:
       - review/type1-v4-remediation
     paths:
       - ".github/workflows/deployed-pages-chromium-review-v1.yml"
+      - ".github/review-triggers/deployed-pages-recheck.json"
 
 permissions:
   contents: read
