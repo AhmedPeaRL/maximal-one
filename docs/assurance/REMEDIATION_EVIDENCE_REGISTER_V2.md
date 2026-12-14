@@ -721,3 +721,69 @@ The required closure chain remains:
 `Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
 
 The project owner retains final human disposition authority.
+
+---
+
+## 18. Current exact Review HEAD and V57 evidence update — 2026-12-14
+
+The current Review branch checkpoint at this evidence update is:
+
+`7ce143f5b95bf61c1f3c444ac7065f7a4cc02720`
+
+The immediately preceding documentation commit is:
+
+`601a368388fccdcadd64801fee221fd406b75cae`
+
+Commit `601a368...` adds only the V56 addendum. Commit `7ce143f...` appends this Section 18 to the V2 register. Both commits have valid GitHub commit verification.
+
+Main HEAD remains:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+The merge base remains:
+
+`a9808bd999a7ad902daf15606272529ca9af4580`
+
+The branches remain diverged: Review is 1,211 commits ahead and 36 commits behind Main.
+
+Section 17's `6932e9b...` current-pointer statement is retained as a historical record and is superseded by this Section 18 for the present checkpoint.
+
+Six Review-only push workflows completed successfully against each of the two documentation commits. All 12 jobs completed with `success`.
+
+Ten associated ZIP artifacts were downloaded and opened. Their ZIP integrity checks passed and their byte sizes matched GitHub artifact metadata. SHA-256 values were computed locally; GitHub's artifact listing did not expose independent SHA-256 values, so no server-side digest comparison is claimed.
+
+The exact-commit evidence remains bounded:
+
+- Local Chromium E2E passed for seven routes on a local server; it did not test deployed Pages.
+- Python static inventory remains `STATIC_AST_ONLY_NO_IMPORT_EXECUTION`.
+- JavaScript inventory remains bounded lexical/AST analysis, not a runtime call graph.
+- Node Runtime Contract remains `NODE_MOCKED_RUNTIME`.
+- HCM-O1 remains deterministic synthetic-only feasibility evidence.
+- Market Residue Reference Audit remains `REVIEW_REQUIRED`, with 142 classified hits.
+- Static Source Inventory V2 Draft remains smoke-tests-only and produced no artifact.
+
+Additional deployed Pages parity and deployed Chromium rechecks were found in Gmail notifications and GitHub Actions records. They target earlier Review snapshots, not the current `7ce143f...` documentation commit.
+
+The latest Pages parity run (`49348332207`, source `4fc3058...`) confirms deployed root and proof-page byte parity with Main, but reports the required canonical report resource as HTTP 404. Its status remains `REVIEW_REQUIRED` and its decision is `DO_NOT_CLAIM_DEPLOYED_PARITY_OR_PROOF`.
+
+The latest deployed Chromium run (`49348332141`, source `4fc3058...`) reports six failed requests, eight console errors, three uncaught page errors, and a `REVIEW_REQUIRED` browser-runtime status. No controls were clicked and no mutating requests were sent.
+
+The published Pages source remains Main according to the owner's Settings verification. The Review interface and Main interface differ. No Pages-source change or Main modification is authorized.
+
+No new independent human reviewer acceptance or substantive report was found in the inspected Gmail results after 2026-12-12. The existing runtime-review follow-ups remain pending.
+
+Current statuses remain:
+
+- `SW-001` through `SW-006`: `OPEN`
+- `DEPLOYMENT_PARITY`: `OPEN`
+- `RUNTIME_CALL_GRAPH`: `NOT_ESTABLISHED`
+- `TYPE1_CALIBRATION`: `NOT_FROZEN`
+- `HCM_CENTRAL_CLAIM`: `UNDER_INVESTIGATION`
+
+No finding is closed by this update. No scientific claim promotion, Type-I freeze, confirmatory execution, human-data collection, Main modification, Pages-source change, Vercel deployment/promotion, or endpoint execution is authorized.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
