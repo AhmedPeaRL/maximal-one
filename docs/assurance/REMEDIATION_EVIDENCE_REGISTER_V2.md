@@ -644,3 +644,80 @@ The required closure chain remains:
 `Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
 
 The project owner retains final human disposition authority.
+
+---
+
+## 17. Exact-commit evidence update — V55 and Section 16 verification — 2026-12-14
+
+The current Review-branch exact checkpoint is:
+
+`6932e9b89ae499058c75caf23bdc3b4a807cbf20`
+
+The preceding documentation commit is:
+
+`9453b00c73fbcf01fa1243c0db54d62b72e9ece8`
+
+GitHub confirmed that `6932e9b89ae499058c75caf23bdc3b4a807cbf20` is identical to the current Review branch HEAD.
+
+Main HEAD remains:
+
+`9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+
+The branches remain diverged: Review is 1,209 commits ahead and 36 behind Main.
+
+Both new commits contain documentation changes only:
+
+- `9453b00c73fbcf01fa1243c0db54d62b72e9ece8` adds the V55 addendum.
+- `6932e9b89ae499058c75caf23bdc3b4a807cbf20` appends this Section 17.
+
+No application source, Main branch, Pages setting, Vercel setting, workflow YAML, or deployed-pages trigger marker was modified.
+
+Six Review-only push workflows completed successfully against each exact source commit:
+
+- Chromium Browser E2E.
+- Static Source Inventory.
+- Node Runtime Contract Assurance.
+- HCM-O1 Stage 0 Synthetic Feasibility.
+- Static Source Inventory V2 Draft smoke tests.
+- Market Residue Reference Audit.
+
+All 12 workflow jobs completed with `success`.
+
+Ten ZIP artifacts were downloaded, opened, and SHA-256 checked against GitHub artifact metadata. All ten ZIP digests matched.
+
+The two Static Source Inventory V2 Draft runs produced no artifact because the workflow is configured for smoke tests only. They do not establish a completed V2 inventory.
+
+Bounded interpretation:
+
+- Local Chromium E2E passed for seven declared routes and a local-only witness interaction. It did not test the deployed GitHub Pages site.
+- Node Runtime Contract passed 19/19 tests in `NODE_MOCKED_RUNTIME`.
+- Static Source Inventory passed within its declared Python and JavaScript static-analysis scope. It does not establish a runtime call graph.
+- HCM-O1 passed 28 simulator tests and generated deterministic synthetic-only evidence. It contains no human data, inferential statistics, or scientific claim promotion.
+- Market Residue Audit passed 25 tests, but its report remains `REVIEW_REQUIRED` with 140 bounded reference hits. The retired executor was verified fail-closed in an isolated temporary directory; complete runtime caller resolution remains unestablished.
+- The V2 Draft workflow passed its smoke tests but produced no final inventory artifact.
+- The previous deployed Pages parity and deployed Chromium reports remain `REVIEW_REQUIRED`; no new deployed Pages check was run for these documentation-only commits.
+- The prior Vercel deployment inspection remains historical evidence; no new deployment was performed or promoted.
+- Independent human reviewer acceptance and substantive reports remain absent from the inspected Gmail correspondence.
+- Type-I V4 remains `NOT_FROZEN`; `alpha_max = NOT_SET`; confirmatory execution remains unauthorized.
+- The HCM central claim remains `UNDER_INVESTIGATION`.
+
+Current finding statuses:
+
+- `SW-001 = OPEN`
+- `SW-002 = OPEN`
+- `SW-003 = OPEN`
+- `SW-004 = OPEN`
+- `SW-005 = OPEN`
+- `SW-006 = OPEN`
+- `DEPLOYMENT_PARITY = OPEN`
+- `RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`
+- `TYPE1_CALIBRATION = NOT_FROZEN`
+- `HCM_CENTRAL_CLAIM = UNDER_INVESTIGATION`
+
+No source finding is closed by these results. No scientific claim promotion, Type-I freeze, confirmatory execution, Main modification, Pages-source change, Vercel deployment/promotion, or human-data collection is authorized.
+
+The required closure chain remains:
+
+`Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
+
+The project owner retains final human disposition authority.
