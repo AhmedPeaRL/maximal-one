@@ -1,0 +1,77 @@
+name: Public Verify Retirement Regression (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "api/public_verify.js"
+      - "tests/public_verify_retirement.test.mjs"
+      - "package.json"
+      - ".github/workflows/public-verify-retirement-review.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-verify-retirement-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify Review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.16.0"
+
+      - name: Run public verification retirement regression
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          node --check api/public_verify.js
+
+          node --test --test-reporter=tap \
+            tests/public_verify_retirement.test.mjs \
+            > artifacts/public_verify_retirement.tap 2>&1
+
+          {
+            echo "source_commit=$EXPECTED_SHA"
+            echo "node_version=$(node --version)"
+            sha256sum api/public_verify.js
+            sha256sum tests/public_verify_retirement.test.mjs
+            sha256sum package.json
+          } > artifacts/identity.txt
+
+      - name: Upload exact-commit regression evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: public-verify-retirement-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 90
