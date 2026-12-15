@@ -49,29 +49,39 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ github.sha }}
+          EVIDENCE_DIR: ${{ runner.temp }}/public-verify-retirement-${{ github.run_id }}
         run: |
           set -euo pipefail
-          mkdir -p artifacts
+          mkdir -p "$EVIDENCE_DIR"
+
+          {
+            echo "source_commit=$EXPECTED_SHA"
+            echo "workflow_commit=$GITHUB_SHA"
+            echo "node_version=$(node --version)"
+            sha256sum api/public_verify.js
+            sha256sum tests/public_verify_retirement.test.mjs
+            sha256sum package.json
+            sha256sum .github/workflows/public-verify-retirement-review.yml
+          } > "$EVIDENCE_DIR/identity.txt"
 
           node --check api/public_verify.js
 
           node --test --test-reporter=tap \
             tests/public_verify_retirement.test.mjs \
-            > artifacts/public_verify_retirement.tap 2>&1
+            > "$EVIDENCE_DIR/public_verify_retirement.tap" 2>&1
 
-          {
-            echo "source_commit=$EXPECTED_SHA"
-            echo "node_version=$(node --version)"
-            sha256sum api/public_verify.js
-            sha256sum tests/public_verify_retirement.test.mjs
-            sha256sum package.json
-          } > artifacts/identity.txt
+          (
+            cd "$EVIDENCE_DIR"
+            sha256sum identity.txt public_verify_retirement.tap \
+              > SHA256SUMS.txt
+            test "$(find . -maxdepth 1 -type f | wc -l)" -eq 3
+          )
 
-      - name: Upload exact-commit regression evidence
+      - name: Upload isolated exact-commit regression evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: public-verify-retirement-${{ github.run_id }}
-          path: artifacts/
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/public-verify-retirement-${{ github.run_id }}/
+          if-no-files-found: error
           retention-days: 90
