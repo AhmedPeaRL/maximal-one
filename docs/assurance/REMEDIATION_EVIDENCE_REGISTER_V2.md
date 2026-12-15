@@ -918,3 +918,424 @@ The required closure chain remains:
 `Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Disposition`
 
 The project owner retains final human disposition authority.
+
+---
+
+### REMEDIATION EVIDENCE REGISTER ADDENDUM — V60
+Date: 2026-12-15
+Repository: AhmedPeaRL/maximal-one
+Review branch: review/type1-v4-remediation
+
+Status: EVIDENCE RECORD ONLY — NO FINDING CLOSED — NO AUTHORIZATION GRANTED
+
+## 1. Exact commit identity
+
+The two latest documentation commits were independently inspected.
+
+1. `21580df04d31cffe7fd26a13c9f30e82721409c8`
+   - Parent: `41b3b45f14a23fee841047348f218223a608ac0d`
+   - Adds only `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_ADDENDUM_20261214_V59.md`
+   - 486 additions; no deletions.
+   - GitHub signature verification: `verified=true`, reason `valid`.
+
+2. `c1fa028238e191c9bc7564178150b26f0640b3d2`
+   - Parent: `21580df04d31cffe7fd26a13c9f30e82721409c8`
+   - Adds only Section20 to `docs/assurance/REMEDIATION_EVIDENCE_REGISTER_V2.md`
+   - 73 additions; no deletions.
+   - GitHub signature verification: `verified=true`, reason `valid`.
+
+Neither commit changes application source, workflows, Pages configuration, API handlers, or scientific implementation.
+
+## 2. Branch identity and deployment boundary
+
+- Current Review HEAD: `c1fa028238e191c9bc7564178150b26f0640b3d2`
+- Main HEAD: `9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+- Compare status: `diverged`
+- Review ahead: 1,217 commits
+- Review behind: 36 commits
+- Merge base: `a9808bd999a7ad902daf15606272529ca9af4580`
+
+No merge, rebase, cherry-pick, force push, Main modification, Pages source change, or deployment action is authorized by this record.
+
+The owner reports Pages remains configured as `Deploy from a branch → main → /(root)`. This setting was not independently read through the GitHub API in this audit.
+
+Main `index.html` blob:
+`efb5bd79022d112a8bd7467398c127b625d4cc6c`
+
+Review `index.html` blob:
+`b2c24b0455ed56ba1b25b4562d70f961a1636204`
+
+The two index files are not identical.
+
+## 3. Automatic push workflows
+
+All 12 push-triggered workflow runs completed successfully on the two documentation commits.
+
+### Commit 21580df
+
+| Workflow | Run | Artifact |
+|---|---:|---:|
+| Chromium Browser E2E | 49394968059 | 16811005721 |
+| Static Source Inventory | 49394968452 | 16811280046 |
+| HCM-O1 Stage 0 Synthetic | 49394968230 | 16808969449 |
+| Node Runtime Contract | 49394968070 | 16810562582 |
+| Static Source Inventory V2 Draft | 49394968134 | No artifact |
+| Market Residue Audit | 49394968258 | 16808884300 |
+
+### Commit c1fa028
+
+| Workflow | Run | Artifact |
+|---|---:|---:|
+| HCM-O1 Stage 0 Synthetic | 49395407744 | 16810627974 |
+| Node Runtime Contract | 49395407649 | 16810232046 |
+| Static Source Inventory | 49395407441 | 16809619543 |
+| Market Residue Audit | 49395407570 | 16810758004 |
+| Static Source Inventory V2 Draft | 49395407553 | No artifact |
+| Chromium Browser E2E | 49395407726 | 16812325009 |
+
+The V2 Draft jobs were smoke tests only and produced no artifact. They do not establish a completed second inventory implementation.
+
+## 4. Downloaded artifact integrity
+
+All ten artifacts above were downloaded, opened, and passed ZIP integrity checks. Their locally calculated SHA-256 digests matched the SHA-256 digests returned by GitHub artifact metadata.
+
+| Artifact ID | Size (bytes) | SHA-256 |
+|---:|---:|---|
+| 16811005721 | 774 | `9f5c5c9dc7866388936fc629ff18dd11365017b9adcb8f6d2fb3edc1fd66d608` |
+| 16811280046 | 53,030 | `facd4391c3d1d4994088b378bd04879009e2b9f4845872e183545f7b2ae50fc6` |
+| 16808969449 | 82,362 | `0580f49da5b5f0e8d7987039bf4382d05a10c07281e1fb7e2c6cb672719bfc70` |
+| 16810562582 | 481 | `01f75098abbe7a311c215e294dce7157bf6006446eb041dd67805660e75a905c` |
+| 16808884300 | 4,960 | `a3cef1d5d9b56e9a54f62351a94efcb5e3f35563c378e7bf719ce2f393a43a4c` |
+| 16810627974 | 82,361 | `51fa601fef7913add8f15fba1be7c880e16f642213816ebca4d2444762b435f3` |
+| 16810232046 | 481 | `c37fa230bd5c8459f0fea389cef62cada911fea97aef8743ccffde647755fe9e` |
+| 16809619543 | 53,039 | `f4a2a52a0692878aaef5d7bc589ff4d2c8355a9a82aba04c2039e3414ad2f273` |
+| 16810758004 | 4,961 | `b7d792b844c8233c2cb6c60cb6943998c98e361bcdba41f8611a93f835866727` |
+| 16812325009 | 775 | `3919db59cf433a8d757c1457ec2899c67bb887e5f97d77b882a991147aaaa43c` |
+
+## 5. Review-branch browser evidence
+
+Both Chromium Browser E2E artifacts report:
+
+- `REAL_CHROMIUM_BROWSER`
+- Seven declared routes visited.
+- Fifteen assertions.
+- Zero external requests.
+- Zero non-GET requests.
+- Zero failed requests.
+- Zero bad responses.
+- Zero console errors.
+- Zero page errors.
+
+This is local Review-checkout browser evidence only. It does not establish deployed Pages parity, Main runtime health, endpoint reachability, or scientific validity.
+
+## 6. Static source inventory and runtime boundary
+
+Python inventory:
+- 25 reachable modules.
+- 116 import edges.
+- 1,766 call sites.
+- 49 file operations.
+- 3 process operations.
+- Zero network-capable symbols in the declared inventory.
+- Zero unresolved dynamic imports.
+- Mode: `STATIC_AST_ONLY_NO_IMPORT_EXECUTION`.
+
+JavaScript inventory:
+- 135 JavaScript files and 7 HTML files.
+- 186 module references.
+- 205 filesystem, 38 network, 56 process, 4 browser-storage, and 2 navigation API references.
+- Zero unresolved local imports, unresolved dynamic references, or scan failures in the declared scan.
+
+Acorn import/export audit:
+- 135 files scanned.
+- Zero parse failures.
+- Zero unresolved local references.
+- Zero missing named exports.
+- Zero non-literal references under the audit's rules.
+
+These are bounded static inventories. They do not establish a complete JavaScript or Python runtime call graph.
+
+Node artifact mode remains `NODE_MOCKED_RUNTIME`, not a full runtime trace.
+
+`RUNTIME_CALL_GRAPH = NOT_ESTABLISHED`.
+
+No production instrumentation or new runtime tracing is authorized before independent Python and JavaScript specialist review.
+
+## 7. HCM-O1 synthetic feasibility
+
+Both synthetic artifacts use:
+- Seed: `42`
+- Five synthetic scenarios.
+- 128 ticks per scenario.
+- Configuration digest:
+  `273df88a8a0df7c0dacbe04510ac65c7ddf126b5f5b2c20219d9a01e99876ab1`
+
+Scenario S4 records:
+- 135 events.
+- 11 missing reports.
+- 9 timestamp perturbations.
+- 7 replayed duplicate markers.
+
+Both artifacts explicitly report:
+- Human participants: `0`
+- Human data collection: `false`
+- Confirmatory analysis authorized: `false`
+- Scientific claim promotion authorized: `false`
+
+These results establish synthetic feasibility only.
+
+## 8. Market residue / SW-002
+
+Both current market audits report:
+- `REVIEW_REQUIRED`
+- 1,536 tracked files.
+- 1,519 UTF-8 files scanned.
+- 146 reference hits.
+- 3 executable-source references.
+- 122 historical-documentation references.
+- 21 other tracked-artifact references.
+- Zero Python parse errors.
+- Zero read errors.
+
+The three executable-source references comprise:
+1. One tracked path reference to `scripts/market_executor.py`.
+2. Two self-references in `scripts/market_residue_audit_v2.py`.
+
+The current `scripts/market_executor.py` is a retired fail-closed compatibility entrypoint: it prints a disabled message and exits with code 2. It does not create an upload, market action, or execution log.
+
+`netlify/functions/witness.js` returns HTTP 410 and declares external dispatch disabled.
+
+The two additional historical-documentation hits relative to the preceding audit are references in the V59 addendum itself. They do not indicate new executable callers.
+
+The older `SOFTWARE_REMEDIATION_EVIDENCE_ADDENDUM_V1.md` contains historical SW-002 wording that predates the current retired-executor evidence. The current V2 register and exact-commit audit are the newer status record.
+
+No complete runtime caller-resolution proof or independent human disposition exists.
+
+`SW-002 = OPEN`.
+
+## 9. Exact governance inventory and snapshot
+
+The exact source snapshot remains:
+
+`41b3b45f14a23fee841047348f218223a608ac0d`
+
+Governance inventory:
+- Workflow run: `49373722124`
+- Job: `151953214428`
+- Artifact: `16801551003`
+- Artifact SHA-256:
+  `c1c7874f0f9f2fb09245ca3737981bcbc32fcc7ce5660fb730a51add09bec8a0`
+- Reference inventory SHA-256:
+  `7b07d046294289b32a9c841950e05a49817006fc2fbc263a83185af7ffef8148`
+
+Exact review snapshot:
+- Workflow run: `49374000531`
+- Job: `151954221961`
+- Artifact: `16799924137`
+- Artifact SHA-256:
+  `f06b1d52db59be71a61402ff4f3f9d0575a5362c54c4730c65e8d6ac822d8dab`
+- Manifest SHA-256:
+  `46ad01ad41fcf5b4f6a4e146ba25d0f76fb4f8ac64ea8931d5a8389cdb5760bf`
+- Inner snapshot ZIP SHA-256:
+  `8b17056e9051cf58acd644a64e89f391fe6a4be0ebe496b65adffe699dc1afe8`
+
+The snapshot contains 565 selected repository files, all 565 present, with no missing required or scope paths. The 568 recorded file hashes were verified.
+
+Inventory populations:
+- Review: 10,439 occurrence records across 532 paths.
+- Main: 943 occurrence records across 200 paths.
+- Both identity reconciliations report `RECONCILED`.
+
+Reconciliation establishes identity and coverage only. It does not classify findings or authorize execution.
+
+All Review and Main occurrence records remain:
+- `manual_classification = UNKNOWN`
+- `status = OPEN`
+
+The manual adjudication overlay remains empty.
+
+Three priority runner-invocation candidates remain unresolved:
+- `.github/workflows/type1-calibration-runtime-pilot.yml`, line 73.
+- `.github/workflows/type1-v4-cross-runner-worker-order.yml`, line 60.
+- `.github/workflows/type1-v4-cross-runner-worker-order.yml`, line 123.
+
+These are candidate occurrences, not automatically confirmed defects or active executions. The relevant workflows are disabled manually. Disabled state alone is not a human adjudication.
+
+## 10. Type-I V4 governance
+
+V4 remains:
+- `DRAFT_PENDING_REMEDIATION_AND_INDEPENDENT_REVIEW`
+- Protocol freeze: `NOT_FROZEN`
+- `alpha_max = NOT_SET`
+- `acceptance_rule = null`
+- `V4_APPROVED = false`
+- Formal execution: `NOT_AUTHORIZED`
+- Confirmatory execution: `NOT_AUTHORIZED`
+- Claim support: `false`
+- Promotion authority: `false`
+
+The historical 0.075 candidate ceiling is not approved. No retrospective threshold change is authorized.
+
+The V3 independent statistical review request targeted `ad106...`. The current source snapshot `41b3...` contains changed scenario-runner and calibration-workflow files. The V3 request's old hashes for those changed files must not be reused as if they described the current snapshot. A new exact-snapshot V4 addendum is required before the next statistical review handoff.
+
+No formal Type-I calibration was run on the new documentation commits.
+
+## 11. Deployed Pages failures — separate from Review browser PASS
+
+Two deployed Pages workflows failed on 2026-12-14 while testing the public site backed by Main commit `9749de9253f144eeda9e1b60cb219cfc5f201ecc`.
+
+### Deployed Chromium E2E
+
+Run: `49348332141`  
+Artifact: `16788558812`  
+Artifact SHA-256:
+`12aba5e5d875aea043541ae2a552c9c42b68a46d1b8e2593e4684d87ce30159b`
+
+The seven routes were reachable, but browser runtime status was `REVIEW_REQUIRED`.
+
+Observed:
+- Six failed requests.
+- Eight console errors.
+- Three page errors.
+- Examples include missing CSS/JS resources returning 404, `Failed to resolve module specifier "crypto"`, `extendedMetrics is not defined`, and `STATE is not defined`.
+- One external request to the Chart.js CDN.
+- Zero non-GET requests.
+- Zero controls clicked.
+- Zero mutating requests sent.
+
+### Pages Deployment Parity
+
+Run: `49348332207`  
+Artifact: `16787123471`  
+Artifact SHA-256:
+`09c25d08bed4157f6d630a2ca9f9110021d9a494fdb9e303c68323911ac3ddb8`
+
+The deployed index hash matched Main's index hash, and the proof-page hash matched Main's proof-page hash. However:
+
+`public/repro_bundle/canonical_report.json` returned HTTP 404.
+
+The artifact records:
+- `proof_resource_present = false`
+- `status = REVIEW_REQUIRED`
+- `decision = DO_NOT_CLAIM_DEPLOYED_PARITY_OR_PROOF`
+
+No browser interaction or mutating request was performed.
+
+These failures remain open. The successful local Review Chromium runs do not override them.
+
+## 12. API and external-action review boundary
+
+Main `index.html` contains POST paths including:
+- `/api/dispatch`
+- `/api/reproduce`
+- `/api/challenge`
+- `/api/public-reproduce`
+- `/api/collision`
+- `/api/external-attack`
+
+The Main API directory contains serverless-style handlers that may dispatch GitHub repository events if deployed in a compatible environment with the required credentials.
+
+On Review, several corresponding handlers have been retired with HTTP 410, and the public reproduction helper fails closed. However, `api/public_verify.js` is unchanged between Main and Review and still returns a hard-coded `independent: true` if its fetch succeeds. Its referenced `artifacts/global_verdict.json` is absent from both branches.
+
+No endpoint was invoked. No POST request was sent. No serverless deployment or endpoint reachability is established by this audit.
+
+A Review-only fail-closed patch and a regression test are proposed separately. Main remains untouched.
+
+## 13. Human review correspondence
+
+Gmail review as of 2026-12-15 found no substantive reviewer replies to the current requests.
+
+Pending:
+- Professor Politis — statistical review request and correction; no reply.
+- Dr. Eisty — Python report-assembly defect review; no reply.
+- Dr. Munsters — JavaScript runtime review; follow-up sent 2026-12-12; no reply.
+- Ned Batchelder — Python 3.11 tracing review; follow-up sent 2026-12-12; no reply.
+- Professor Anil Machiry — GitHub CI/CD security review request sent 2026-11-12; no reply.
+
+No reviewer is assumed to provide unpaid work. Any new request must ask about availability, scope, conflicts, and standard fee.
+
+The proposed follow-up window remains 2026-12-20 through 2026-12-22. No email was sent during this audit.
+
+## 14. Final authority and disposition
+
+This addendum records evidence only.
+
+It does not:
+- Close any finding.
+- Freeze Type-I V4.
+- Authorize formal Type-I calibration.
+- Authorize confirmatory analysis.
+- Authorize human recruitment or data collection.
+- Establish runtime call-graph completeness.
+- Establish serverless endpoint reachability.
+- Establish independent replication.
+- Establish HCM central-claim support.
+- Authorize Main, Pages, or deployment changes.
+
+Required chain remains:
+
+Original Finding → Exact Patch → Regression Evidence → Exact-Commit Rescan → Independent Review → Human Disposition.
+
+Current scientific status:
+
+`HCM CENTRAL CLAIM = UNDER_INVESTIGATION`
+
+`INDEPENDENT REPLICATION = 0/2`
+
+`NO HUMAN RESEARCH AUTHORIZATION`
+
+`NO CLAIM PROMOTION AUTHORITY`
+
+---
+
+## 21. V60 Post-Commit Evidence and Disposition — 2026-12-15
+
+This section supersedes Section20 as the latest governance checkpoint for the documentation state. It does not replace the exact source snapshot.
+
+### Exact identities
+- Review HEAD: `c1fa028238e191c9bc7564178150b26f0640b3d2`
+- Main HEAD: `9749de9253f144eeda9e1b60cb219cfc5f201ecc`
+- Exact scientific/governance source snapshot: `41b3b45f14a23fee841047348f218223a608ac0d`
+- The two commits after the source snapshot are documentation-only and do not alter the source files in the snapshot.
+
+### Evidence status
+- Twelve automatic Review push workflows completed successfully across the two documentation commits.
+- Ten produced artifacts were downloaded, opened, ZIP-tested, and SHA-256 matched against GitHub artifact metadata.
+- The two Static Source Inventory V2 Draft runs produced no artifact.
+- Local Review Chromium E2E passed within its declared scope.
+- Python and JavaScript inventories remain bounded static analysis; runtime call graph is not established.
+- Node evidence remains mocked-runtime evidence.
+- HCM-O1 evidence remains synthetic-only.
+- Market Residue remains `REVIEW_REQUIRED`; SW-002 remains `OPEN`.
+
+### Deployment status
+The latest deployed Pages Chromium and Pages parity evidence remains `REVIEW_REQUIRED`. The deployed index matches Main, but the canonical report resource is absent, and the browser run recorded failed resources and JavaScript errors. The decision remains `DO_NOT_CLAIM_DEPLOYED_PARITY_OR_PROOF`.
+
+### Governance status
+- Review occurrence ledger: 10,439 records, all `UNKNOWN` and `OPEN`.
+- Main occurrence ledger: 943 records, all `UNKNOWN` and `OPEN`.
+- Reconciliation is identity/coverage evidence only.
+- Manual overlay: empty.
+- Type-I V4: `DRAFT_PENDING_REMEDIATION_AND_INDEPENDENT_REVIEW`; `NOT_FROZEN`; `alpha_max=NOT_SET`; `V4_APPROVED=false`.
+- Formal calibration, confirmatory execution, and claim promotion remain unauthorized.
+- Human research remains unauthorized.
+- Independent replication remains 0/2.
+- HCM central claim remains `UNDER_INVESTIGATION`.
+
+### Human review
+No substantive reviewer response was identified in Gmail as of 2026-12-15. Follow-up remains planned for 2026-12-20 through 2026-12-22. No email was sent in this checkpoint.
+
+### Disposition
+No finding is closed. No Main, Pages, Vercel, endpoint, workflow-enable, or deployment change is authorized by this section.
+
+`EVIDENCE_CHECKPOINT = RECORDED`
+
+`FINDING_CLOSURE = NONE`
+
+`TYPE1_FREEZE = NOT_APPROVED`
+
+`FORMAL_EXECUTION = NOT_AUTHORIZED`
+
+`HUMAN_RESEARCH = NOT_AUTHORIZED`
+
+`CLAIM_PROMOTION = NOT_AUTHORIZED`
