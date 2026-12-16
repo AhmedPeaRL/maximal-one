@@ -1,0 +1,424 @@
+name: Review Branch Chromium Static E2E (Read Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "index.html"
+      - "core/**"
+      - "public/**"
+      - "orientation/**"
+      - "scientific/**"
+      - "docs/**"
+      - "core-scientific/simulation/**"
+      - "tests/browser_runtime_contract.test.mjs"
+      - ".github/workflows/review-branch-chromium-static-e2e-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-branch-chromium-static-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  review-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout exact Review commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact Review identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+
+      - name: Install isolated Playwright environment
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m pip install \
+            --disable-pip-version-check \
+            playwright==1.55.0
+
+          python -m playwright install \
+            --with-deps chromium
+
+      - name: Run local Review candidate Chromium checks
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts
+
+          python - <<'PY'
+          import json
+          import os
+          import threading
+          from datetime import datetime, timezone
+          from functools import partial
+          from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+          from pathlib import Path
+          from urllib.parse import urlparse
+
+          from playwright.sync_api import (
+              sync_playwright,
+              TimeoutError as PlaywrightTimeoutError,
+          )
+
+          ROOT = Path.cwd().resolve()
+          HOST = "127.0.0.1"
+          PORT = 8765
+          BASE_URL = f"http://{HOST}:{PORT}/"
+
+          class ReadOnlyHandler(SimpleHTTPRequestHandler):
+              def __init__(self, *args, **kwargs):
+                  super().__init__(
+                      *args,
+                      directory=str(ROOT),
+                      **kwargs,
+                  )
+
+              def log_message(self, format, *args):
+                  pass
+
+              def do_GET(self):
+                  if self.path.partition("?")[0] == "/favicon.ico":
+                      self.send_response(204)
+                      self.end_headers()
+                      return
+
+                  super().do_GET()
+
+              def reject_mutation(self):
+                  self.send_error(405, "Read-only test server")
+
+              def do_POST(self):
+                  self.reject_mutation()
+
+              def do_PUT(self):
+                  self.reject_mutation()
+
+              def do_PATCH(self):
+                  self.reject_mutation()
+
+              def do_DELETE(self):
+                  self.reject_mutation()
+
+          server = ThreadingHTTPServer(
+              (HOST, PORT),
+              partial(ReadOnlyHandler),
+          )
+
+          server.daemon_threads = True
+
+          server_thread = threading.Thread(
+              target=server.serve_forever,
+              daemon=True,
+          )
+
+          server_thread.start()
+
+          routes = [
+              "",
+              "public/one-click-proof.html",
+              "public/verify.html",
+              "orientation/",
+              "scientific/",
+              "docs/",
+              "core-scientific/simulation/",
+          ]
+
+          report = {
+              "schema": "HCM_REVIEW_BRANCH_CHROMIUM_STATIC_E2E_V1",
+              "generated_at_utc": datetime.now(
+                  timezone.utc
+              ).isoformat(),
+              "source_commit": os.environ["EXPECTED_SHA"],
+              "base_url": BASE_URL,
+              "browser": {},
+              "routes": [],
+              "requests": [],
+              "responses": [],
+              "failed_requests": [],
+              "resource_failures": [],
+              "console_errors": [],
+              "page_errors": [],
+              "external_requests_blocked": [],
+              "non_get_requests_blocked": [],
+              "controls_clicked": 0,
+              "browser_interaction_performed": False,
+              "mutating_requests_sent": 0,
+          }
+
+          try:
+              with sync_playwright() as playwright:
+                  browser = playwright.chromium.launch(
+                      headless=True
+                  )
+
+                  report["browser"] = {
+                      "name": "chromium",
+                      "version": browser.version,
+                  }
+
+                  context = browser.new_context()
+
+                  def route_guard(route):
+                      request = route.request
+                      parsed = urlparse(request.url)
+
+                      if parsed.hostname not in {
+                          "127.0.0.1",
+                          "localhost",
+                      }:
+                          report[
+                              "external_requests_blocked"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                          })
+                          route.abort()
+                          return
+
+                      if request.method.upper() not in {
+                          "GET",
+                          "HEAD",
+                      }:
+                          report[
+                              "non_get_requests_blocked"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                          })
+                          route.abort()
+                          return
+
+                      route.continue_()
+
+                  context.route("**/*", route_guard)
+
+                  for route in routes:
+                      page = context.new_page()
+
+                      page.on(
+                          "request",
+                          lambda request: report[
+                              "requests"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                              "resource_type":
+                                  request.resource_type,
+                          }),
+                      )
+
+                      page.on(
+                          "response",
+                          lambda response: report[
+                              "responses"
+                          ].append({
+                              "url": response.url,
+                              "status": response.status,
+                              "content_type":
+                                  response.headers.get(
+                                      "content-type",
+                                      "",
+                                  ),
+                          }),
+                      )
+
+                      page.on(
+                          "requestfailed",
+                          lambda request: report[
+                              "failed_requests"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                              "failure": request.failure,
+                          }),
+                      )
+
+                      page.on(
+                          "console",
+                          lambda message: report[
+                              "console_errors"
+                          ].append({
+                              "type": message.type,
+                              "text": message.text,
+                          })
+                          if message.type == "error"
+                          else None,
+                      )
+
+                      page.on(
+                          "pageerror",
+                          lambda error: report[
+                              "page_errors"
+                          ].append(str(error)),
+                      )
+
+                      url = BASE_URL + route
+
+                      navigation = {
+                          "route": route,
+                          "url": url,
+                          "status": None,
+                          "content_type": None,
+                          "title": None,
+                          "navigation_error": None,
+                      }
+
+                      try:
+                          response = page.goto(
+                              url,
+                              wait_until="domcontentloaded",
+                              timeout=20000,
+                          )
+
+                          if response is not None:
+                              navigation["status"] = (
+                                  response.status
+                              )
+                              navigation["content_type"] = (
+                                  response.headers.get(
+                                      "content-type",
+                                      "",
+                                  )
+                              )
+
+                          navigation["title"] = page.title()
+
+                          try:
+                              page.wait_for_load_state(
+                                  "networkidle",
+                                  timeout=5000,
+                              )
+                          except PlaywrightTimeoutError:
+                              pass
+
+                          page.wait_for_timeout(500)
+
+                      except Exception as error:
+                          navigation["navigation_error"] = str(
+                              error
+                          )
+
+                      report["routes"].append(navigation)
+                      page.close()
+
+                  context.close()
+                  browser.close()
+
+              report["resource_failures"] = [
+                  response
+                  for response in report["responses"]
+                  if response["status"] >= 400
+              ]
+
+              routes_ok = all(
+                  item["status"] == 200
+                  and "text/html" in (
+                      item["content_type"] or ""
+                  )
+                  and item["navigation_error"] is None
+                  for item in report["routes"]
+              )
+
+              runtime_ok = (
+                  not report["failed_requests"]
+                  and not report["resource_failures"]
+                  and not report["console_errors"]
+                  and not report["page_errors"]
+                  and not report["external_requests_blocked"]
+                  and not report["non_get_requests_blocked"]
+              )
+
+              report["route_availability"] = (
+                  "PASS" if routes_ok else "REVIEW_REQUIRED"
+              )
+
+              report["browser_runtime_status"] = (
+                  "PASS" if runtime_ok else "REVIEW_REQUIRED"
+              )
+
+              report["request_method_boundary"] = (
+                  "PASS"
+                  if not report["non_get_requests_blocked"]
+                  else "REVIEW_REQUIRED"
+              )
+
+              report["external_network_boundary"] = (
+                  "PASS"
+                  if not report["external_requests_blocked"]
+                  else "REVIEW_REQUIRED"
+              )
+
+              report["status"] = (
+                  "PASS"
+                  if routes_ok and runtime_ok
+                  else "REVIEW_REQUIRED"
+              )
+
+              report["limitations"] = [
+                  "This test serves the exact checked-out Review commit locally.",
+                  "It does not test the deployed Main site.",
+                  "No interactive controls are clicked.",
+                  "No input is submitted.",
+                  "No POST, PUT, PATCH, or DELETE request is authorized.",
+                  "External network requests are blocked and recorded.",
+                  "This is software runtime evidence, not scientific evidence.",
+                  "No claim about consciousness or physical causality is established.",
+              ]
+
+              Path(
+                  "artifacts/review_branch_chromium_static_e2e_v1.json"
+              ).write_text(
+                  json.dumps(report, indent=2) + "\n",
+                  encoding="utf-8",
+              )
+
+              print(json.dumps(report, indent=2))
+
+              if report["status"] != "PASS":
+                  raise SystemExit(
+                      "Review branch Chromium runtime requires review."
+                  )
+
+          finally:
+              server.shutdown()
+              server.server_close()
+          PY
+
+      - name: Upload Review branch Chromium evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: review-branch-chromium-static-e2e-${{ github.run_id }}
+          path: artifacts/review_branch_chromium_static_e2e_v1.json
+          if-no-files-found: error
+          retention-days: 90
