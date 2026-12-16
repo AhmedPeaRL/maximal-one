@@ -18,6 +18,7 @@ on:
       - ".github/workflows/chromium-browser-e2e-review-v1.yml"
       - ".github/workflows/hcm-o1-stage0-synthetic-review-v1.yml"
       - ".github/workflows/static-call-graph-inventory-review-v2-draft.yml"
+      - ".github/workflows/review-branch-chromium-static-e2e-v1.yml"
 
 permissions:
   contents: read
