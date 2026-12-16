@@ -126,7 +126,17 @@ test("Review branch Chromium assurance remains local and read-only", () => {
 
   assert.match(
     workflow,
-    /127\.0\.0\.1:8765/
+    /HOST\s*=\s*["']127\.0\.0\.1["']/
+  );
+
+  assert.match(
+    workflow,
+    /PORT\s*=\s*8765\b/
+  );
+
+  assert.match(
+    workflow,
+    /BASE_URL\s*=\s*f["']http:\/\/\{HOST\}:\{PORT\}\/["']/
   );
 
   assert.match(
