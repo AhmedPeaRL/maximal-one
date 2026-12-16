@@ -205,17 +205,34 @@ jobs:
               for item in results
           )
 
-          proof_resource_ok = (
+          proof_resource_present = proof_report["status"] == 200
+
+          proof_resource_expected_present = (
+              os.environ["MAIN_REPRO_BUNDLE_PRESENT"] == "true"
+          )
+
+          proof_resource_matches_main_manifest = (
               proof_report["status"] == 200
+              if proof_resource_expected_present
+              else proof_report["status"] == 404
+          )
+
+          proof_resource_status = (
+              "PRESENT_AS_EXPECTED"
+              if proof_resource_expected_present and proof_resource_present
+              else "ABSENT_AS_EXPECTED"
+              if not proof_resource_expected_present
+              and proof_report["status"] == 404
+              else "MISMATCH"
           )
 
           passed = (
               root_parity
               and proof_parity
               and all_routes_ok
-              and proof_resource_ok
+              and proof_resource_matches_main_manifest
           )
-
+          
           report = {
               "schema": "HCM_PAGES_DEPLOYED_PARITY_V1",
               "generated_at_utc":
@@ -242,16 +259,27 @@ jobs:
                   "status": proof_report["status"],
                   "url": proof_report["url"]
               },
-              "proof_resource_present": proof_resource_ok,
+              "deployment_parity_status": (
+                  "PASS"
+                  if root_parity and proof_parity and all_routes_ok
+                  else "REVIEW_REQUIRED"
+              ),
+              "proof_resource_present": proof_resource_present,
+              "proof_resource_expected_present": proof_resource_expected_present,
+              "proof_resource_matches_main_manifest": proof_resource_matches_main_manifest,
+              "proof_resource_status": proof_resource_status,
+              "proof_claim_authorized": False,
               "all_routes_http_200_html": all_routes_ok,
               "mutating_requests_sent": 0,
               "browser_execution_performed": False,
               "status": "PASS" if passed else "REVIEW_REQUIRED",
-              "decision":
-                  "DEPLOYED_PARITY_AND_PROOF_RESOURCE_VERIFIED"
+              "decision": (
+                  "DEPLOYED_SOURCE_PARITY_VERIFIED_PROOF_RESOURCE_PRESENT_DO_NOT_CLAIM_SCIENTIFIC_PROOF"
+                  if passed and proof_resource_present
+                  else "DEPLOYED_SOURCE_PARITY_VERIFIED_PROOF_RESOURCE_ABSENT_AS_EXPECTED_DO_NOT_CLAIM_PROOF"
                   if passed
-                  else
-                  "DO_NOT_CLAIM_DEPLOYED_PARITY_OR_PROOF",
+                  else "DO_NOT_CLAIM_DEPLOYED_PARITY_OR_PROOF"
+              ),
               "limitations": [
                   "HTTP GET-only verification.",
                   "No browser JavaScript execution.",
