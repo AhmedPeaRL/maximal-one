@@ -63,6 +63,56 @@ test("browser entry and modules contain no Node-only imports or external endpoin
   assert.doesNotMatch(stream, /requestAnimationFrame/);
 });
 
+test("Review candidate pages retire known missing deployed resources", () => {
+  const root = readFileSync("index.html", "utf8");
+  const proof = readFileSync("public/one-click-proof.html", "utf8");
+  const simulation = readFileSync(
+    "core-scientific/simulation/index.html",
+    "utf8"
+  );
+  const dashboard = readFileSync("docs/dashboard.js", "utf8");
+  const docsIndex = readFileSync("docs/index.html", "utf8");
+  const scientific = readFileSync("scientific/index.html", "utf8");
+
+  assert.doesNotMatch(
+    root,
+    /(?:\.\/css\/field\.css|\.\/data\/live_field_state\.json)/
+  );
+
+  assert.doesNotMatch(
+    proof,
+    /repro_bundle\/canonical_report\.json/
+  );
+
+  assert.doesNotMatch(
+    simulation,
+    /<script\b[^>]*\bsrc=["']\/(?:kernel|integrity)\//i
+  );
+
+  assert.doesNotMatch(simulation, /\bSTATE\./);
+  assert.doesNotMatch(dashboard, /\bextendedMetrics\s*\(/);
+
+  assert.doesNotMatch(
+    dashboard,
+    /https?:\/\//
+  );
+
+  assert.doesNotMatch(
+    docsIndex,
+    /https?:\/\//
+  );
+
+  assert.doesNotMatch(
+    scientific,
+    /\.\.\/data\/live_field_state\.json/
+  );
+
+  assert.doesNotMatch(
+    scientific,
+    /method\s*:\s*["']POST["']/
+  );
+});
+
 test("local hash modules work without network", async () => {
   const originalFetch = globalThis.fetch;
 
