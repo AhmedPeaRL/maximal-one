@@ -113,6 +113,53 @@ test("Review candidate pages retire known missing deployed resources", () => {
   );
 });
 
+test("Review branch Chromium assurance remains local and read-only", () => {
+  const workflow = readFileSync(
+    ".github/workflows/review-branch-chromium-static-e2e-v1.yml",
+    "utf8"
+  );
+
+  assert.match(
+    workflow,
+    /review\/type1-v4-remediation/
+  );
+
+  assert.match(
+    workflow,
+    /127\.0\.0\.1:8765/
+  );
+
+  assert.match(
+    workflow,
+    /request\.method\.upper\(\)/
+  );
+
+  assert.match(
+    workflow,
+    /route\.abort\(\)/
+  );
+
+  assert.match(
+    workflow,
+    /mutating_requests_sent/
+  );
+
+  assert.match(
+    workflow,
+    /controls_clicked/
+  );
+
+  assert.doesNotMatch(
+    workflow,
+    /\bpage\.click\s*\(/
+  );
+
+  assert.doesNotMatch(
+    workflow,
+    /\bpage\.locator\([^)]*\)\.click\s*\(/
+  );
+});
+
 test("local hash modules work without network", async () => {
   const originalFetch = globalThis.fetch;
 
