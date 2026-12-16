@@ -1,7 +1,7 @@
 {
   "schema": "HCM_DEPLOYED_PAGES_RECHECK_TRIGGER_V1",
-  "request_id": "2026-12-14-review-branch-first-deployed-check",
-  "purpose": "Trigger read-only GitHub Pages deployment parity and deployed Chromium verification.",
+  "request_id": "2026-12-16-review-branch-deployed-check-105d3d0",
+  "purpose": "Trigger read-only GitHub Pages deployment parity and deployed Chromium verification against the currently published main-root site.",
   "target": "Owner-reported GitHub Pages deployment from main at /(root).",
   "allowed_http_method": "GET",
   "mutating_requests_authorized": false,
