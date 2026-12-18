@@ -1,27 +1,8 @@
-export async function commitWitness(entry) {
-  try {
-    const payload = {
-      timestamp: Date.now(),
-      entry
-    };
+export const COMMIT_WITNESS_STATUS =
+  "DISABLED_NO_NETWORK";
 
-    const response = await fetch("/api/witness", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-witness-key": "public-gateway"
-      },
-      body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-      throw new Error("Commit failed");
-    }
-
-    return true;
-
-  } catch (e) {
-    console.error("Commit error:", e);
-    return false;
-  }
+export async function commitWitness() {
+  // Preserve the historical boolean contract.
+  // No POST, credential, or external write is performed.
+  return false;
 }
