@@ -1,6 +1,6 @@
 {
   "schema": "HCM_PAGES_GET_ONLY_EXACT_PARITY_TRIGGER_V3",
-  "request_id": "2026-12-18-review-branch-get-only-exact-parity-v3-rerun",
+  "request_id": "2026-12-18-main-pages-readonly-recheck-after-71e9924",
   "purpose": "Rerun exact byte parity for all seven declared deployed static HTML routes against the exact Main source commit captured by the workflow.",
   "review_branch": "review/type1-v4-remediation",
   "deployment_source": "main",
