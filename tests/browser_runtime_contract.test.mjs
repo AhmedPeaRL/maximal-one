@@ -523,3 +523,133 @@ test("network probe performs no request or recurring schedule", async () => {
   assert.doesNotMatch(source, /\bsetInterval\s*\(/);
   assert.doesNotMatch(source, /\bsetTimeout\s*\(/);
 });
+
+function createApiResponseRecorder() {
+  const record = {
+    statusCode: null,
+    headers: {},
+    body: null
+  };
+
+  const response = {
+    setHeader(name, value) {
+      record.headers[name] = value;
+      return this;
+    },
+
+    status(code) {
+      record.statusCode = code;
+      return this;
+    },
+
+    json(body) {
+      record.body = body;
+      return body;
+    }
+  };
+
+  return { record, response };
+}
+
+test("unhosted API handlers fail closed without I/O", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    throw new Error("Unexpected network request");
+  };
+
+  try {
+    const { default: liveState } =
+      await import("../api/live-state.js");
+
+    const { default: realitySync } =
+      await import("../api/reality-sync.js");
+
+    const {
+      commitWitness,
+      COMMIT_WITNESS_STATUS
+    } = await import("../api/commit_witness.js");
+
+    for (const handler of [liveState, realitySync]) {
+      const { record, response } =
+        createApiResponseRecorder();
+
+      await handler(
+        { method: "GET", headers: {} },
+        response
+      );
+
+      assert.equal(record.statusCode, 410);
+      assert.equal(record.body.retired, true);
+      assert.equal(
+        record.body.authorization_status,
+        "NOT_ESTABLISHED"
+      );
+    }
+
+    assert.equal(
+      COMMIT_WITNESS_STATUS,
+      "DISABLED_NO_NETWORK"
+    );
+
+    assert.equal(
+      await commitWitness({ sample: true }),
+      false
+    );
+
+    assert.equal(fetchCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("verify-truth adapters are retired without network access", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+
+  globalThis.fetch = async () => {
+    fetchCalls += 1;
+    throw new Error("Unexpected network request");
+  };
+
+  try {
+    const {
+      default: verifyHandler,
+      onRequestGet
+    } = await import("../api/verify-truth.js");
+
+    const { record, response } =
+      createApiResponseRecorder();
+
+    await verifyHandler(
+      { method: "GET" },
+      response
+    );
+
+    assert.equal(record.statusCode, 410);
+    assert.equal(record.body.retired, true);
+    assert.equal(
+      record.body.verification_status,
+      "NOT_AVAILABLE"
+    );
+
+    const workerResponse = await onRequestGet();
+
+    assert.equal(workerResponse.status, 410);
+
+    const payload = await workerResponse.json();
+
+    assert.equal(payload.retired, true);
+    assert.equal(payload.independent, false);
+    assert.equal(
+      payload.external_fetch_performed,
+      false
+    );
+
+    assert.equal(fetchCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
