@@ -427,3 +427,99 @@ test("retired Netlify witness endpoint never dispatches externally", async () =>
     globalThis.fetch = originalFetch;
   }
 });
+
+test("legacy Netlify attack handler is retired", async () => {
+  const { handler } = await import(
+    "../netlify/functions/attack.js"
+  );
+
+  const originalLog = console.log;
+  let logCalls = 0;
+
+  console.log = () => {
+    logCalls += 1;
+  };
+
+  try {
+    const response = await handler({
+      body: JSON.stringify({
+        attack: { kind: "test-only" }
+      })
+    });
+
+    assert.equal(response.statusCode, 410);
+    assert.equal(
+      response.headers["Cache-Control"],
+      "no-store"
+    );
+
+    const payload = JSON.parse(response.body);
+
+    assert.equal(payload.retired, true);
+    assert.equal(payload.accepted, false);
+    assert.equal(payload.evaluation_performed, false);
+    assert.equal(payload.external_dispatch_enabled, false);
+    assert.equal(logCalls, 0);
+  } finally {
+    console.log = originalLog;
+  }
+});
+
+test("irreversible decision module always fails closed", async () => {
+  const { irreversibleDecisionEngine } = await import(
+    "../core/irreversible_decision.js"
+  );
+
+  const result = irreversibleDecisionEngine({
+    alpha: 0.9,
+    sigma: 0.01,
+    confidence: 0.99,
+    drift: 0
+  });
+
+  assert.equal(result.decision, "HOLD");
+  assert.equal(result.irreversible, false);
+  assert.equal(result.decision_authorized, false);
+  assert.equal(result.execution_disabled, true);
+  assert.equal(result.status, "DISABLED_FAIL_CLOSED");
+});
+
+test("intent dispatcher cannot report fictional execution", async () => {
+  const { dispatchIntent } = await import(
+    "../core/intent_dispatcher.js"
+  );
+
+  const result = await dispatchIntent({
+    signal: { value: 1 },
+    hash: "test",
+    timestamp: 1
+  });
+
+  assert.equal(result.status, "DISABLED_NO_SIDE_EFFECTS");
+  assert.deepEqual(result.dispatched, []);
+  assert.equal(result.external_dispatch_performed, false);
+});
+
+test("network probe performs no request or recurring schedule", async () => {
+  const { networkProbe } = await import(
+    "../core/network_probe.js"
+  );
+
+  const result = networkProbe();
+
+  assert.equal(
+    result.status,
+    "DISABLED_NO_NETWORK_REQUEST"
+  );
+  assert.equal(result.request_performed, false);
+  assert.equal(result.scheduling_enabled, false);
+
+  const source = readFileSync(
+    "core/network_probe.js",
+    "utf8"
+  );
+
+  assert.doesNotMatch(source, /\bfetch\s*\(/);
+  assert.doesNotMatch(source, /\bsetInterval\s*\(/);
+  assert.doesNotMatch(source, /\bsetTimeout\s*\(/);
+});
