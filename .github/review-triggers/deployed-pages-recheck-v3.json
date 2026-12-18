@@ -1,0 +1,17 @@
+{
+  "schema": "HCM_DEPLOYED_PAGES_EXACT_PARITY_TRIGGER_V3",
+  "request_id": "2026-12-18-review-branch-get-only-exact-parity-v3",
+  "purpose": "Verify exact byte parity for all seven declared deployed static HTML routes against the exact Main source commit.",
+  "review_branch": "review/type1-v4-remediation",
+  "deployment_source": "main",
+  "deployment_directory": "/(root)",
+  "allowed_http_method": "GET",
+  "redirects_followed": false,
+  "browser_javascript_execution": false,
+  "interactive_controls_authorized": false,
+  "api_endpoint_invocation_authorized": false,
+  "mutating_requests_authorized": false,
+  "main_modification_authorized": false,
+  "pages_setting_change_authorized": false,
+  "scientific_claim_promotion_authorized": false
+}
