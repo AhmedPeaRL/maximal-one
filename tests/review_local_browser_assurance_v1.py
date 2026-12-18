@@ -370,8 +370,10 @@ report["bad_responses"] = [
     if item["status"] >= 400
 ]
 
+# Record every observed API attempt, including requests
+# blocked by the browser guard before network dispatch.
 report["api_requests_observed"] = [
-    item for item in report["requests_allowed"]
+    item for item in report["requests_observed"]
     if urlparse(item["url"]).path.startswith("/api/")
 ]
 
