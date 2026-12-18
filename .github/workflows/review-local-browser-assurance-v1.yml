@@ -1,0 +1,85 @@
+name: Review Local Browser Assurance (Read Only + Local Computation)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "index.html"
+      - "core/**"
+      - "public/**"
+      - "orientation/**"
+      - "scientific/**"
+      - "docs/**"
+      - "core-scientific/simulation/**"
+      - "tests/review_local_browser_assurance_v1.py"
+      - ".github/workflows/review-local-browser-assurance-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-local-browser-assurance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  local-browser-assurance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout exact Review commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact Review identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Playwright
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m pip install \
+            --disable-pip-version-check \
+            playwright==1.55.0
+
+          python -m playwright install --with-deps chromium
+
+      - name: Run exact-commit local browser assurance
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          python tests/review_local_browser_assurance_v1.py
+
+      - name: Upload local browser evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: review-local-browser-assurance-${{ github.run_id }}
+          path: artifacts/review_local_browser_assurance_v1.json
+          if-no-files-found: error
+          retention-days: 90
