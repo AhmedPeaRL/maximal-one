@@ -1,0 +1,17 @@
+{
+  "schema": "HCM_DEPLOYED_PAGES_RECHECK_TRIGGER_V2",
+  "request_id": "2026-12-18-review-branch-get-only-pages-parity-v2",
+  "purpose": "Trigger GET-only static GitHub Pages parity verification against the exact current Main source.",
+  "review_branch": "review/type1-v4-remediation",
+  "deployment_source": "main",
+  "deployment_directory": "/(root)",
+  "allowed_http_method": "GET",
+  "redirects_followed": false,
+  "browser_javascript_execution": false,
+  "interactive_controls_authorized": false,
+  "api_endpoint_invocation_authorized": false,
+  "mutating_requests_authorized": false,
+  "main_modification_authorized": false,
+  "pages_setting_change_authorized": false,
+  "scientific_claim_promotion_authorized": false
+}
