@@ -8,6 +8,7 @@ on:
       - "core/decision_engine.js"
       - "core/self_correction_loop.js"
       - "core/system_spine.js"
+      - "docs/assurance/**"
       - "tests/core_fail_closed_contract.test.mjs"
       - ".github/workflows/review-remediation-contract-tests.yml"
       - ".github/workflows/deployed-pages-chromium-review-v1.yml"
