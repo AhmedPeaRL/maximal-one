@@ -1,0 +1,312 @@
+name: Pages GET-only Exact Route Parity (Review V3)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - ".github/workflows/pages-deployed-parity-review-v3.yml"
+      - ".github/review-triggers/deployed-pages-recheck-v3.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-get-only-exact-parity-v3-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pages-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact Review commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact Review identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Capture exact Main route sources
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git fetch --no-tags --depth=1 origin main
+          MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          [[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          mkdir -p "$RUNNER_TEMP/pages-expected"
+
+          git show "$MAIN_SHA:index.html" \
+            > "$RUNNER_TEMP/pages-expected/route-0"
+          git show "$MAIN_SHA:public/one-click-proof.html" \
+            > "$RUNNER_TEMP/pages-expected/route-1"
+          git show "$MAIN_SHA:public/verify.html" \
+            > "$RUNNER_TEMP/pages-expected/route-2"
+          git show "$MAIN_SHA:orientation/index.html" \
+            > "$RUNNER_TEMP/pages-expected/route-3"
+          git show "$MAIN_SHA:scientific/index.html" \
+            > "$RUNNER_TEMP/pages-expected/route-4"
+          git show "$MAIN_SHA:docs/index.html" \
+            > "$RUNNER_TEMP/pages-expected/route-5"
+          git show "$MAIN_SHA:core-scientific/simulation/index.html" \
+            > "$RUNNER_TEMP/pages-expected/route-6"
+
+          if git cat-file -e \
+            "$MAIN_SHA:public/repro_bundle/canonical_report.json" \
+            2>/dev/null; then
+            git show \
+              "$MAIN_SHA:public/repro_bundle/canonical_report.json" \
+              > "$RUNNER_TEMP/pages-expected/canonical-report"
+            MAIN_REPRO_BUNDLE_PRESENT=true
+          else
+            MAIN_REPRO_BUNDLE_PRESENT=false
+          fi
+
+          echo "MAIN_SHA=$MAIN_SHA" >> "$GITHUB_ENV"
+          echo "MAIN_REPRO_BUNDLE_PRESENT=$MAIN_REPRO_BUNDLE_PRESENT" \
+            >> "$GITHUB_ENV"
+
+      - name: Check all deployed routes using GET only
+        shell: bash
+        env:
+          BASE_URL: https://ahmedpearl.github.io/maximal-one/
+          REVIEW_SHA: ${{ github.sha }}
+          MAIN_SHA: ${{ env.MAIN_SHA }}
+          MAIN_REPRO_BUNDLE_PRESENT: ${{ env.MAIN_REPRO_BUNDLE_PRESENT }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urljoin, urlparse
+          from urllib.request import (
+              HTTPRedirectHandler,
+              Request,
+              build_opener,
+          )
+
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(
+                  self, request, response, code, message, headers, new_url
+              ):
+                  return None
+
+          opener = build_opener(NoRedirect)
+          base = os.environ["BASE_URL"].rstrip("/") + "/"
+          expected_dir = (
+              Path(os.environ["RUNNER_TEMP"]) / "pages-expected"
+          )
+
+          def sha256(data):
+              return hashlib.sha256(data).hexdigest()
+
+          def get_url(path):
+              url = urljoin(base, path)
+              request = Request(
+                  url,
+                  headers={
+                      "User-Agent": "maximal-one-pages-exact-parity-v3"
+                  },
+                  method="GET",
+              )
+              try:
+                  with opener.open(request, timeout=25) as response:
+                      body = response.read()
+                      return {
+                          "url": url,
+                          "final_url": response.geturl(),
+                          "method": "GET",
+                          "status": response.status,
+                          "content_type":
+                              response.headers.get_content_type(),
+                          "body_bytes": len(body),
+                          "body_sha256": sha256(body),
+                          "body": body,
+                          "error": None,
+                      }
+              except HTTPError as error:
+                  body = error.read()
+                  return {
+                      "url": url,
+                      "final_url": error.geturl(),
+                      "method": "GET",
+                      "status": error.code,
+                      "content_type":
+                          error.headers.get_content_type(),
+                      "body_bytes": len(body),
+                      "body_sha256": sha256(body),
+                      "body": body,
+                      "error": str(error),
+                  }
+              except (URLError, TimeoutError, OSError) as error:
+                  return {
+                      "url": url,
+                      "final_url": None,
+                      "method": "GET",
+                      "status": None,
+                      "content_type": None,
+                      "body_bytes": 0,
+                      "body_sha256": None,
+                      "body": b"",
+                      "error": str(error),
+                  }
+
+          route_specs = [
+              ("", "route-0"),
+              ("public/one-click-proof.html", "route-1"),
+              ("public/verify.html", "route-2"),
+              ("orientation/", "route-3"),
+              ("scientific/", "route-4"),
+              ("docs/", "route-5"),
+              ("core-scientific/simulation/", "route-6"),
+          ]
+
+          route_results = []
+
+          for route, expected_name in route_specs:
+              expected = (expected_dir / expected_name).read_bytes()
+              observed = get_url(route)
+
+              exact = (
+                  observed["status"] == 200
+                  and observed["content_type"] == "text/html"
+                  and observed["final_url"] == observed["url"]
+                  and urlparse(observed["final_url"]).hostname
+                      == "ahmedpearl.github.io"
+                  and observed["body"] == expected
+              )
+
+              route_results.append({
+                  "route": route or "/",
+                  "source_file": expected_name,
+                  "url": observed["url"],
+                  "final_url": observed["final_url"],
+                  "method": observed["method"],
+                  "status": observed["status"],
+                  "content_type": observed["content_type"],
+                  "body_bytes": observed["body_bytes"],
+                  "expected_sha256": sha256(expected),
+                  "deployed_sha256": observed["body_sha256"],
+                  "exact_byte_parity": exact,
+                  "error": observed["error"],
+              })
+
+          expected_bundle = (
+              os.environ["MAIN_REPRO_BUNDLE_PRESENT"] == "true"
+          )
+          bundle_observed = get_url(
+              "public/repro_bundle/canonical_report.json"
+          )
+
+          if expected_bundle:
+              expected_bundle_bytes = (
+                  expected_dir / "canonical-report"
+              ).read_bytes()
+              bundle_matches = (
+                  bundle_observed["status"] == 200
+                  and bundle_observed["final_url"] ==
+                      bundle_observed["url"]
+                  and bundle_observed["body"] == expected_bundle_bytes
+              )
+              bundle_status = (
+                  "PRESENT_AND_BYTE_IDENTICAL"
+                  if bundle_matches else "MISMATCH"
+              )
+          else:
+              bundle_matches = bundle_observed["status"] == 404
+              bundle_status = (
+                  "ABSENT_AS_EXPECTED"
+                  if bundle_matches else "MISMATCH"
+              )
+
+          all_routes_exact = all(
+              item["exact_byte_parity"] for item in route_results
+          )
+
+          passed = all_routes_exact and bundle_matches
+
+          report = {
+              "schema": "HCM_PAGES_GET_ONLY_EXACT_PARITY_V3",
+              "generated_at_utc":
+                  datetime.now(timezone.utc).isoformat(),
+              "review_source_commit": os.environ["REVIEW_SHA"],
+              "main_source_commit": os.environ["MAIN_SHA"],
+              "base_url": base,
+              "method_policy": "GET_ONLY",
+              "browser_javascript_executed": False,
+              "interactive_controls_clicked": 0,
+              "api_endpoints_invoked": 0,
+              "mutating_requests_sent": 0,
+              "redirects_followed": 0,
+              "route_count": len(route_results),
+              "all_seven_routes_exact_byte_parity": all_routes_exact,
+              "routes": route_results,
+              "canonical_report_resource": {
+                  "expected_present_in_main": expected_bundle,
+                  "status": bundle_observed["status"],
+                  "body_sha256": bundle_observed["body_sha256"],
+                  "matches_main": bundle_matches,
+                  "disposition": bundle_status,
+              },
+              "status": "PASS" if passed else "REVIEW_REQUIRED",
+              "decision": (
+                  "ALL_DECLARED_STATIC_ROUTES_BYTE_IDENTICAL"
+                  if passed
+                  else "DO_NOT_CLAIM_FULL_STATIC_ROUTE_PARITY"
+              ),
+              "limitations": [
+                  "HTTP GET-only verification.",
+                  "No browser JavaScript execution.",
+                  "No interactive controls clicked.",
+                  "No API endpoint invoked.",
+                  "No mutating HTTP request sent.",
+                  "Redirects are not followed.",
+                  "Static route byte parity only.",
+                  "This is not scientific evidence.",
+              ],
+          }
+
+          Path(
+              "artifacts/pages_deployed_exact_parity_v3.json"
+          ).write_text(
+              json.dumps(report, indent=2) + "\n",
+              encoding="utf-8",
+          )
+
+          print(json.dumps(report, indent=2))
+
+          if not passed:
+              raise SystemExit(
+                  "Exact deployed static route parity requires review."
+              )
+          PY
+
+      - name: Upload exact Pages parity evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pages-exact-parity-v3-${{ github.run_id }}
+          path: artifacts/pages_deployed_exact_parity_v3.json
+          if-no-files-found: error
+          retention-days: 90
