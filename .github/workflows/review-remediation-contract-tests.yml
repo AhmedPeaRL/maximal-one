@@ -1,32 +1,36 @@
 name: Review Remediation Contract Tests (Review Only)
 
 on:
-  workflow_dispatch:
-    inputs:
-      expected_sha:
-        description: Exact final commit SHA
-        required: true
-        type: string
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "core/decision_engine.js"
+      - "core/self_correction_loop.js"
+      - "core/system_spine.js"
+      - "tests/core_fail_closed_contract.test.mjs"
+      - ".github/workflows/review-remediation-contract-tests.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: review-remediation-contract-tests
+  group: review-remediation-contract-tests-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   contract-tests:
     if: github.ref == 'refs/heads/review/type1-v4-remediation'
-
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
-      - name: Checkout exact commit
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ inputs.expected_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 1
 
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -34,8 +38,9 @@ jobs:
           node-version: "22"
 
       - name: Verify exact identity
+        shell: bash
         env:
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
 
@@ -57,5 +62,7 @@ jobs:
 
       - name: Run fail-closed regression tests
         run: |
+          set -euo pipefail
+
           node --test \
             tests/core_fail_closed_contract.test.mjs
