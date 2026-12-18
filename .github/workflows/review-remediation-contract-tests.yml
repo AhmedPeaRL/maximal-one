@@ -10,6 +10,8 @@ on:
       - "core/system_spine.js"
       - "tests/core_fail_closed_contract.test.mjs"
       - ".github/workflows/review-remediation-contract-tests.yml"
+      - ".github/workflows/deployed-pages-chromium-review-v1.yml"
+      - ".github/review-triggers/deployed-pages-recheck-v3.json"
 
 permissions:
   contents: read
