@@ -6,7 +6,7 @@ on:
       - review/type1-v4-remediation
     paths:
       - ".github/workflows/deployed-pages-chromium-review-v1.yml"
-      - ".github/review-triggers/deployed-pages-recheck.json"
+      - ".github/review-triggers/deployed-pages-recheck-v3.json"
 
 permissions:
   contents: read
@@ -34,40 +34,42 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-
-          test "$GITHUB_REF" = \
-            "refs/heads/review/type1-v4-remediation"
-
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Pin current Main source commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin main
+          MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+          [[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "EXPECTED_MAIN_SHA=$MAIN_SHA" >> "$GITHUB_ENV"
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
 
       - name: Install isolated Playwright environment
         shell: bash
         run: |
           set -euo pipefail
+          python -m pip install --disable-pip-version-check playwright==1.55.0
+          python -m playwright install --with-deps chromium
 
-          python3 -m venv .venv
-
-          .venv/bin/python -m pip install \
-            --disable-pip-version-check \
-            playwright==1.55.0
-
-          .venv/bin/python -m playwright install \
-            --with-deps chromium
-
-      - name: Run deployed Chromium checks
+      - name: Run deployed Chromium with pre-network read-only guard
         shell: bash
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_REVIEW_SHA: ${{ github.sha }}
+          EXPECTED_MAIN_SHA: ${{ env.EXPECTED_MAIN_SHA }}
           BASE_URL: https://ahmedpearl.github.io/maximal-one/
         run: |
           set -euo pipefail
-
           mkdir -p artifacts
 
-          .venv/bin/python - <<'PY'
-          import importlib.metadata
+          python - <<'PY'
           import json
           import os
           import platform
@@ -78,219 +80,254 @@ jobs:
 
           from playwright.sync_api import sync_playwright
 
-          base = os.environ["BASE_URL"].rstrip("/") + "/"
-
-          routes = [
+          BASE = os.environ["BASE_URL"].rstrip("/") + "/"
+          ALLOWED_HOST = "ahmedpearl.github.io"
+          ROUTES = [
               "",
               "public/one-click-proof.html",
               "public/verify.html",
               "orientation/",
               "scientific/",
               "docs/",
-              "core-scientific/simulation/"
+              "core-scientific/simulation/",
           ]
 
           report = {
-              "schema": "HCM_DEPLOYED_CHROMIUM_E2E_V1",
-              "generated_at_utc": datetime.now(
-                  timezone.utc
-              ).isoformat(),
-              "source_commit": os.environ["EXPECTED_SHA"],
-              "base_url": base,
+              "schema": "HCM_DEPLOYED_CHROMIUM_READ_ONLY_GUARD_V2",
+              "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+              "review_source_commit": os.environ["EXPECTED_REVIEW_SHA"],
+              "main_source_commit_fetched": os.environ["EXPECTED_MAIN_SHA"],
+              "base_url": BASE,
               "python_version": sys.version,
               "platform": platform.platform(),
-              "playwright_version": importlib.metadata.version(
-                  "playwright"
-              ),
               "browser": {},
               "routes": [],
-              "requests": [],
+              "requests_observed": [],
+              "requests_allowed": [],
+              "blocked_requests": [],
               "responses": [],
               "failed_requests": [],
+              "bad_responses": [],
               "console_errors": [],
               "page_errors": [],
-              "external_requests": [],
-              "non_get_requests": [],
               "controls_clicked": 0,
+              "browser_interaction_performed": False,
               "mutating_requests_sent": 0,
-              "browser_interaction_performed": False
+              "external_requests_sent": 0,
+              "mutating_requests_blocked": 0,
+              "external_requests_blocked": 0,
+              "api_get_requests_observed": [],
+              "api_mutating_attempts_blocked": [],
+              "status": "NOT_RUN",
           }
 
-          with sync_playwright() as playwright:
-              browser = playwright.chromium.launch(
-                  headless=True
-              )
+          blocked_signatures = set()
 
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch(headless=True)
               report["browser"] = {
                   "name": "chromium",
-                  "version": browser.version
+                  "version": browser.version,
               }
 
-              for route in routes:
-                  url = base + route
+              for route in ROUTES:
                   page = browser.new_page()
 
-                  page_requests = []
-                  page_responses = []
-                  page_failed = []
-                  page_console = []
-                  page_errors = []
+                  def guard(request_route):
+                      request = request_route.request
+                      parsed = urlparse(request.url)
+                      method = request.method.upper()
+                      reason = None
 
-                  page.on(
-                      "request",
-                      lambda request: page_requests.append({
+                      if (
+                          parsed.scheme != "https"
+                          or parsed.hostname != ALLOWED_HOST
+                      ):
+                          reason = "EXTERNAL_OR_NON_HTTPS_REQUEST"
+                      elif method not in {"GET", "HEAD"}:
+                          reason = "NON_GET_METHOD"
+
+                      if reason is not None:
+                          blocked_signatures.add((method, request.url))
+                          item = {
+                              "url": request.url,
+                              "method": method,
+                              "reason": reason,
+                          }
+                          report["blocked_requests"].append(item)
+
+                          if reason == "NON_GET_METHOD":
+                              report["mutating_requests_blocked"] += 1
+                              if parsed.path.startswith("/api/"):
+                                  report["api_mutating_attempts_blocked"].append(item)
+                          else:
+                              report["external_requests_blocked"] += 1
+
+                          request_route.abort("blockedbyclient")
+                          return
+
+                      report["requests_allowed"].append({
+                          "url": request.url,
+                          "method": method,
+                      })
+                      request_route.continue_()
+
+                  page.route("**/*", guard)
+
+                  page.on("request", lambda request: report[
+                      "requests_observed"
+                  ].append({
+                      "url": request.url,
+                      "method": request.method,
+                      "resource_type": request.resource_type,
+                  }))
+
+                  page.on("response", lambda response: report[
+                      "responses"
+                  ].append({
+                      "url": response.url,
+                      "status": response.status,
+                      "content_type": response.headers.get("content-type", ""),
+                  }))
+
+                  def on_failed(request):
+                      signature = (request.method.upper(), request.url)
+                      if signature in blocked_signatures:
+                          return
+                      report["failed_requests"].append({
                           "url": request.url,
                           "method": request.method,
-                          "resource_type": request.resource_type
+                          "failure": request.failure,
                       })
-                  )
 
-                  page.on(
-                      "response",
-                      lambda response: page_responses.append({
-                          "url": response.url,
-                          "status": response.status,
-                          "content_type": response.headers.get(
-                              "content-type", ""
-                          )
-                      })
-                  )
+                  page.on("requestfailed", on_failed)
+                  page.on("console", lambda message: report[
+                      "console_errors"
+                  ].append(message.text) if message.type == "error" else None)
+                  page.on("pageerror", lambda error: report[
+                      "page_errors"
+                  ].append(str(error)))
 
-                  page.on(
-                      "requestfailed",
-                      lambda request: page_failed.append({
-                          "url": request.url,
-                          "method": request.method,
-                          "failure": request.failure
-                      })
-                  )
-
-                  page.on(
-                      "console",
-                      lambda message: page_console.append({
-                          "type": message.type,
-                          "text": message.text
-                      }) if message.type == "error" else None
-                  )
-
-                  page.on(
-                      "pageerror",
-                      lambda error: page_errors.append(str(error))
-                  )
-
+                  url = BASE + route
                   navigation = {
-                      "route": route,
+                      "route": route or "/",
                       "url": url,
                       "status": None,
                       "content_type": None,
                       "title": None,
-                      "navigation_error": None
+                      "final_url": None,
+                      "navigation_error": None,
                   }
 
                   try:
                       response = page.goto(
                           url,
                           wait_until="domcontentloaded",
-                          timeout=30000
+                          timeout=30000,
                       )
 
                       if response is not None:
                           navigation["status"] = response.status
-                          navigation["content_type"] = (
-                              response.headers.get(
-                                  "content-type", ""
-                              )
+                          navigation["content_type"] = response.headers.get(
+                              "content-type", ""
                           )
 
                       navigation["title"] = page.title()
-
-                      page.wait_for_timeout(750)
+                      navigation["final_url"] = page.url
+                      page.wait_for_timeout(1000)
 
                   except Exception as error:
                       navigation["navigation_error"] = str(error)
 
                   report["routes"].append(navigation)
-                  report["requests"].extend(page_requests)
-                  report["responses"].extend(page_responses)
-                  report["failed_requests"].extend(page_failed)
-                  report["console_errors"].extend(page_console)
-                  report["page_errors"].extend(page_errors)
-
                   page.close()
 
               browser.close()
 
-          for request in report["requests"]:
-              if request["method"].upper() != "GET":
-                  report["non_get_requests"].append(request)
+          report["bad_responses"] = [
+              item for item in report["responses"]
+              if item["status"] >= 400
+          ]
 
-              host = urlparse(request["url"]).hostname or ""
+          report["api_get_requests_observed"] = [
+              item for item in report["requests_allowed"]
+              if urlparse(item["url"]).path.startswith("/api/")
+              and item["method"] in {"GET", "HEAD"}
+          ]
 
-              if host != "ahmedpearl.github.io":
-                  report["external_requests"].append(request)
-
-          report["mutating_requests_sent"] = len(
-              report["non_get_requests"]
+          report["mutating_requests_sent"] = sum(
+              item["method"] not in {"GET", "HEAD"}
+              for item in report["requests_allowed"]
+          )
+          report["external_requests_sent"] = sum(
+              urlparse(item["url"]).hostname != ALLOWED_HOST
+              for item in report["requests_allowed"]
           )
 
           routes_ok = all(
               item["status"] == 200
               and "text/html" in (item["content_type"] or "")
               and item["navigation_error"] is None
+              and urlparse(item["final_url"] or "").scheme == "https"
+              and urlparse(item["final_url"] or "").hostname == ALLOWED_HOST
               for item in report["routes"]
           )
 
-          methods_ok = (
-              report["mutating_requests_sent"] == 0
+          runtime_ok = (
+              not report["failed_requests"]
+              and not report["bad_responses"]
+              and not report["console_errors"]
+              and not report["page_errors"]
           )
 
-          runtime_ok = (
-              len(report["console_errors"]) == 0
-              and len(report["page_errors"]) == 0
-              and len(report["failed_requests"]) == 0
-          )
+          mutation_boundary_ok = report["mutating_requests_sent"] == 0
+          external_boundary_ok = report["external_requests_sent"] == 0
+          no_blocked_attempts = not report["blocked_requests"]
 
           report["route_availability"] = (
               "PASS" if routes_ok else "REVIEW_REQUIRED"
           )
-
-          report["request_method_boundary"] = (
-              "PASS" if methods_ok else "REVIEW_REQUIRED"
-          )
-
           report["browser_runtime_status"] = (
               "PASS" if runtime_ok else "REVIEW_REQUIRED"
           )
-
-          report["status"] = (
-              "PASS"
-              if routes_ok and methods_ok and runtime_ok
-              else "REVIEW_REQUIRED"
+          report["mutation_boundary_status"] = (
+              "PASS" if mutation_boundary_ok else "REVIEW_REQUIRED"
+          )
+          report["external_network_boundary_status"] = (
+              "PASS" if external_boundary_ok else "REVIEW_REQUIRED"
+          )
+          report["blocked_attempt_disposition"] = (
+              "NONE_OBSERVED" if no_blocked_attempts
+              else "BLOCKED_BEFORE_NETWORK_REQUIRES_REVIEW"
           )
 
           report["limitations"] = [
-              "This test navigates deployed pages only.",
-              "No interactive controls are clicked.",
-              "No POST or other mutating request is authorized.",
-              "Observed network behavior is limited to these routes "
-              "and this browser session.",
-              "This is browser evidence, not scientific evidence.",
-              "This does not establish complete absence of dynamic "
-              "or environment-dependent behavior."
+              "This test visits the currently deployed Main Pages site.",
+              "Only HTTPS GET and HEAD requests to ahmedpearl.github.io are allowed through.",
+              "All non-GET/HEAD requests are aborted before network dispatch.",
+              "All external or non-HTTPS requests are aborted before network dispatch.",
+              "No interactive controls are clicked and no input is submitted.",
+              "A blocked request is an observed attempt, not a sent request.",
+              "This is bounded browser/runtime evidence, not scientific evidence.",
           ]
 
-          Path(
-              "artifacts/deployed_chromium_e2e_v1.json"
-          ).write_text(
+          report["status"] = (
+              "PASS"
+              if routes_ok and runtime_ok and mutation_boundary_ok
+              and external_boundary_ok and no_blocked_attempts
+              else "REVIEW_REQUIRED"
+          )
+
+          Path("artifacts/deployed_chromium_e2e_v2.json").write_text(
               json.dumps(report, indent=2) + "\n",
-              encoding="utf-8"
+              encoding="utf-8",
           )
 
           print(json.dumps(report, indent=2))
 
           if report["status"] != "PASS":
               raise SystemExit(
-                  "Deployed Chromium review requires investigation."
+                  "Deployed Pages browser review requires investigation."
               )
           PY
 
@@ -298,7 +335,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: deployed-chromium-e2e-${{ github.run_id }}
-          path: artifacts/deployed_chromium_e2e_v1.json
+          name: deployed-chromium-e2e-v2-${{ github.run_id }}
+          path: artifacts/deployed_chromium_e2e_v2.json
           if-no-files-found: error
           retention-days: 90
