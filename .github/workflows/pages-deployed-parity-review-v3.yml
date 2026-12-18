@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/pages-deployed-parity-review-v3.yml"
       - ".github/review-triggers/deployed-pages-recheck-v3.json"
+      - ".github/workflows/review-local-browser-assurance-v1.yml"
+      - "tests/review_local_browser_assurance_v1.py"
 
 permissions:
   contents: read
