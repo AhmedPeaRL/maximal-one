@@ -51,25 +51,43 @@ let browser;
 let origin;
 
 const report = {
-  schema: "HCM_CHROMIUM_BROWSER_E2E_V2",
+  schema: "HCM_CHROMIUM_BROWSER_E2E_V3",
   source_commit: process.env.GITHUB_SHA ?? "LOCAL_UNPINNED",
-  mode: "REAL_CHROMIUM_BROWSER",
+  mode: "REAL_CHROMIUM_BROWSER_WITH_PRE_NETWORK_GUARD",
   status: "NOT_RUN",
+
   routes_declared: manifest.routes,
   routes_visited: [],
   route_results: [],
-  external_requests: [],
-  non_get_requests: [],
+
+  requests_observed: [],
+  requests_allowed: [],
+
+  external_requests_blocked: [],
+  api_requests_blocked: [],
+  non_get_requests_blocked: [],
+
   failed_requests: [],
   bad_responses: [],
   console_errors: [],
   page_errors: [],
+
+  controls_clicked: 0,
+  browser_interaction_performed: false,
+
+  api_requests_sent: 0,
+  mutating_requests_sent: 0,
+  external_requests_sent: 0,
+
   assertions: []
 };
 
 test.before(async () => {
   server = createServer(async (req, res) => {
-    if (req.method !== "GET" && req.method !== "HEAD") {
+    if (
+      req.method !== "GET" &&
+      req.method !== "HEAD"
+    ) {
       res.writeHead(405);
       res.end();
       return;
@@ -170,41 +188,62 @@ test.after(async () => {
     });
   }
 
+  report.api_requests_sent =
+    report.requests_allowed.filter(item =>
+      new URL(item.url).pathname.startsWith("/api/")
+    ).length;
+
+  report.mutating_requests_sent =
+    report.requests_allowed.filter(item =>
+      !["GET", "HEAD"].includes(item.method)
+    ).length;
+
+  report.external_requests_sent =
+    report.requests_allowed.filter(item =>
+      new URL(item.url).origin !== origin
+    ).length;
+
   await mkdir("artifacts", {
     recursive: true
   });
 
   await writeFile(
-    "artifacts/chromium_browser_e2e_v2.json",
+    "artifacts/chromium_browser_e2e_v3.json",
     JSON.stringify(report, null, 2) + "\n",
     "utf8"
   );
 });
 
 test(
-  "real Chromium visits every declared local route and exercises the local interface",
+  "real Chromium exercises the local interface with all external and mutating requests blocked before dispatch",
   async () => {
     const page = await browser.newPage();
 
+    const blockedSignatures = new Set();
+
     try {
       page.on("request", request => {
-        const url = new URL(request.url());
-
-        if (url.origin !== origin) {
-          report.external_requests.push(request.url());
-        }
-
-        if (request.method() !== "GET") {
-          report.non_get_requests.push(
-            `${request.method()} ${request.url()}`
-          );
-        }
+        report.requests_observed.push({
+          url: request.url(),
+          method: request.method(),
+          resource_type: request.resourceType()
+        });
       });
 
       page.on("requestfailed", request => {
+        const signature =
+          `${request.method()} ${request.url()}`;
+
+        if (blockedSignatures.has(signature)) {
+          return;
+        }
+
         report.failed_requests.push({
           url: request.url(),
-          error: request.failure()?.errorText ?? "UNKNOWN"
+          method: request.method(),
+          error:
+            request.failure()?.errorText ??
+            "UNKNOWN"
         });
       });
 
@@ -227,13 +266,76 @@ test(
         report.page_errors.push(error.message);
       });
 
+      // All guards run before network dispatch.
+      await page.route("**/*", async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const method = request.method().toUpperCase();
+
+        const signature =
+          `${method} ${request.url()}`;
+
+        if (url.origin !== origin) {
+          report.external_requests_blocked.push({
+            url: request.url(),
+            method,
+            reason: "EXTERNAL_ORIGIN"
+          });
+
+          blockedSignatures.add(signature);
+
+          await route.abort("blockedbyclient");
+          return;
+        }
+
+        if (url.pathname.startsWith("/api/")) {
+          report.api_requests_blocked.push({
+            url: request.url(),
+            method,
+            reason: "API_PATH_NOT_AUTHORIZED"
+          });
+
+          blockedSignatures.add(signature);
+
+          await route.abort("blockedbyclient");
+          return;
+        }
+
+        if (
+          method !== "GET" &&
+          method !== "HEAD"
+        ) {
+          report.non_get_requests_blocked.push({
+            url: request.url(),
+            method,
+            reason: "NON_READ_ONLY_METHOD"
+          });
+
+          blockedSignatures.add(signature);
+
+          await route.abort("blockedbyclient");
+          return;
+        }
+
+        report.requests_allowed.push({
+          url: request.url(),
+          method
+        });
+
+        await route.continue();
+      });
+
       for (const route of manifest.routes) {
         const response = await page.goto(
           `${origin}${route}`,
           { waitUntil: "domcontentloaded" }
         );
 
-        assert.ok(response, `No HTTP response for ${route}`);
+        assert.ok(
+          response,
+          `No HTTP response for ${route}`
+        );
+
         assert.equal(
           response.status(),
           200,
@@ -250,7 +352,8 @@ test(
 
         await page.locator("body").waitFor();
 
-        const bodyText = await page.locator("body").innerText();
+        const bodyText =
+          await page.locator("body").innerText();
 
         assert.ok(
           bodyText.trim().length > 0,
@@ -291,6 +394,9 @@ test(
 
       await page.locator("#witness-submit").click();
 
+      report.controls_clicked = 1;
+      report.browser_interaction_performed = true;
+
       await page.waitForFunction(
         () =>
           document
@@ -320,12 +426,57 @@ test(
         "HOLD"
       );
 
-      assert.deepEqual(report.external_requests, []);
-      assert.deepEqual(report.non_get_requests, []);
-      assert.deepEqual(report.failed_requests, []);
-      assert.deepEqual(report.bad_responses, []);
-      assert.deepEqual(report.console_errors, []);
-      assert.deepEqual(report.page_errors, []);
+      // Any attempted external, API, or mutating request
+      // is a failure, even though the guard blocks it safely.
+      assert.deepEqual(
+        report.external_requests_blocked,
+        []
+      );
+
+      assert.deepEqual(
+        report.api_requests_blocked,
+        []
+      );
+
+      assert.deepEqual(
+        report.non_get_requests_blocked,
+        []
+      );
+
+      assert.deepEqual(
+        report.failed_requests,
+        []
+      );
+
+      assert.deepEqual(
+        report.bad_responses,
+        []
+      );
+
+      assert.deepEqual(
+        report.console_errors,
+        []
+      );
+
+      assert.deepEqual(
+        report.page_errors,
+        []
+      );
+
+      assert.equal(
+        report.api_requests_sent,
+        0
+      );
+
+      assert.equal(
+        report.mutating_requests_sent,
+        0
+      );
+
+      assert.equal(
+        report.external_requests_sent,
+        0
+      );
 
       report.status = "PASS";
 
@@ -337,18 +488,26 @@ test(
         "Root interface loaded",
         "Browser module execution completed",
         "Local-only computation completed",
-        "No external requests observed",
-        "No non-GET requests observed",
+        "Exactly one local computation control clicked",
+        "External verification remained false",
+        "Decision remained HOLD",
+        "External requests blocked before network dispatch",
+        "API requests blocked before network dispatch",
+        "Non-GET requests blocked before network dispatch",
+        "No blocked request attempts observed",
+        "No external requests sent",
+        "No API requests sent",
+        "No mutating requests sent",
         "No failed requests observed",
         "No HTTP error responses observed",
         "No console errors observed",
-        "No uncaught browser page errors",
-        "External verification remained false",
-        "Decision remained HOLD"
+        "No uncaught browser page errors"
       ];
     } catch (error) {
       report.status = "FAIL";
-      report.failure = `${error.name}: ${error.message}`;
+      report.failure =
+        `${error.name}: ${error.message}`;
+
       throw error;
     } finally {
       await page.close();
