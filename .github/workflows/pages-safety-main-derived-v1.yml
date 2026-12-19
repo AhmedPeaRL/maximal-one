@@ -1,0 +1,88 @@
+name: Main-Derived Pages Safety Assurance
+
+on:
+  push:
+    branches:
+      - review/pages-safety-from-main-9749de9
+    paths:
+      - "index.html"
+      - "core/decision_engine.js"
+      - "api/**"
+      - "public/one-click-proof.html"
+      - "public/verify.html"
+      - "tests/pages_safety_contract.test.mjs"
+      - "scripts/pages_get_only_smoke.py"
+      - ".github/workflows/pages-safety-main-derived-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-safety-main-derived-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  exact-commit-contract:
+    if: github.ref == 'refs/heads/review/pages-safety-from-main-9749de9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify exact source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = \
+            "refs/heads/review/pages-safety-from-main-9749de9"
+
+      - name: Run fail-closed and Pages safety regression tests
+        run: |
+          set -euo pipefail
+          node --test tests/pages_safety_contract.test.mjs
+
+  deployed-pages-get-only:
+    if: github.ref == 'refs/heads/review/pages-safety-from-main-9749de9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run deployed Pages GET-only smoke test
+        env:
+          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          python scripts/pages_get_only_smoke.py
+
+      - name: Upload GET-only evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-get-only-${{ github.run_id }}
+          path: artifacts/pages_get_only_smoke.json
+          if-no-files-found: warn
+          retention-days: 90
