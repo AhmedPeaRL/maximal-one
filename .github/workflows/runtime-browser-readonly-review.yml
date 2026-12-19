@@ -19,6 +19,7 @@ on:
       - "scripts/browser_entry_graph_audit_v2.py"
       - "tests/browser-runtime/**"
       - ".github/workflows/runtime-browser-readonly-review.yml"
+      - ".github/workflows/review-runtime-node-regression.yml"
 
 permissions:
   contents: read
