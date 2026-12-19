@@ -1,23 +1,11 @@
-import fs from "fs";
-import path from "path";
-
-export default async function handler(req, res) {
-  try {
-    const response = await fetch(
-      "https://raw.githubusercontent.com/ahmedpearl/maximal-one/main/public/live_truth.json"
-    );
-
-    const data = await response.json();
-
-    return res.json({
-      ok: true,
-      state: data
-    });
-
-  } catch (e) {
-    return res.status(500).json({
-      ok: false,
-      error: "sync_failed"
-    });
-  }
+export default async function handler(_req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(410).json({
+    ok: false,
+    retired: true,
+    route_status: "NOT_AVAILABLE",
+    external_fetch_performed: false,
+    authorization_status: "NOT_ESTABLISHED",
+    reason: "This synchronization route is retired. No external fetch is performed."
+  });
 }
