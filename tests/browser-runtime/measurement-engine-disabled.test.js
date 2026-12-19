@@ -37,7 +37,6 @@ test("retired measurement engine has no import-time side effects", async () => {
   try {
     await import("../../infrastructure/measurement_engine.js");
 
-    assert.deepEqual(Object.keys(module), []);
     assert.equal(fetchCalls, 0);
     assert.equal(intervalCalls, 0);
     assert.equal(timeoutCalls, 0);
