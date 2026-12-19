@@ -35,9 +35,7 @@ test("retired measurement engine has no import-time side effects", async () => {
   };
 
   try {
-    const module = await import(
-      `../../infrastructure/measurement_engine.js?disabled-test=${Date.now()}`
-    );
+    await import("../../infrastructure/measurement_engine.js");
 
     assert.deepEqual(Object.keys(module), []);
     assert.equal(fetchCalls, 0);
