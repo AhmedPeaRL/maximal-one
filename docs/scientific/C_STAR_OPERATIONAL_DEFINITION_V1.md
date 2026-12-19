@@ -1,172 +1,295 @@
-# C*_t Operational Definition — Version 1
+# C*_t Operational Definition — Version 1.1
 
-**Document status:** PROPOSED — NOT VALIDATED  
+**Document status:** CANDIDATE — RECONCILED WITH SEPARATED CONSTRUCT SPECIFICATION  
 **Scientific claim status:** UNDER INVESTIGATION — NOT ESTABLISHED  
-**Purpose:** Define a falsifiable candidate latent construct before selecting or validating measurement instruments.
+**Measurement model:** NOT SELECTED  
+**Instrument selection:** NOT AUTHORIZED  
+**Human data collection:** NOT AUTHORIZED  
+**Confirmatory use:** NOT AUTHORIZED
 
-## 1. Scope and epistemic status
+## 1. Purpose and epistemic boundary
 
-This document proposes an operational research definition for the HCM construct `C*_t`.
+This document defines a provisional candidate construct for HCM research.
 
-It does not establish that `C*_t` exists as a distinct natural quantity, that it is equivalent to phenomenal consciousness, or that it can currently be measured.
+It distinguishes the proposed latent state associated with subjective experience from the informational organization, coherence, integration, neural activity, behavior, report production, and other observable or theoretical variables that may be associated with it.
 
-The construct definition, measurement model, and empirical interpretation must remain open to independent criticism and revision.
+This document does not establish that C*_t exists as a distinct natural quantity, that it is directly observable, or that any current instrument measures it.
 
-No result from software simulations, repository consistency checks, hashes, or synthetic data shall be presented as direct evidence of human consciousness.
+No software test, synthetic simulation, repository invariant, hash, or computational score is direct evidence of phenomenal consciousness.
 
 ## 2. Candidate construct definition
 
-`C*_t` is provisionally defined as a latent, time-indexed construct representing the degree of temporally sustained organization in which differentiated informational states are integrated into a coherent, dynamically constrained system.
+For a declared target individual and a prespecified observation interval, C*_t denotes a latent candidate state representing the occurrence, phenomenological degree, and content of subjective experience during that interval.
 
-This definition is a research hypothesis, not an established physical or psychological quantity.
+The candidate construct is represented provisionally as:
 
-The construct is intended to distinguish:
-
-- differentiation of informational states;
-- integration among those states;
-- temporal continuity and stability;
-- sensitivity to changes in relevant inputs.
-
-These are candidate conceptual properties. Their number, independence, necessity, and empirical indicators remain subject to independent construct review.
-
-`C*_t` must not be defined as a synonym for self-report, behavioral complexity, task performance, neural activity, wakefulness, or attention.
-
-## 3. Mathematical representation
-
-A provisional latent-state representation is:
-
-`C*_t = f(Z_t, X_t; θ)`
+C*_t = (E_t, I_t, D_t)
 
 where:
 
-- `Z_t` denotes a future, independently selected set of observable indicators;
-- `X_t` denotes prespecified contextual and nuisance variables;
-- `θ` denotes parameters of a measurement model;
-- `f` is an estimator that must be specified and validated before confirmatory use.
+- E_t represents the candidate occurrence or presence of subjective experience.
+- I_t represents a candidate degree or intensity, conditional on the selected formulation of E_t.
+- D_t represents multidimensional phenomenological content, conditional on the selected formulation of experience being present.
 
-A possible state-space representation for investigation is:
+This decomposition is a research proposal, not an empirically identified structure.
 
-`C*_t = ρ C*_(t-1) + u_t`
+Two alternative presence formulations must remain open:
 
-For an observed indicator `O_(j,t)`:
+1. Categorical presence.
+2. Graded presence.
 
-`O_(j,t) = ν_j + λ_j C*_t + γ_j X_t + ε_(j,t)`
+The choice must be justified by theory, target population, temporal design, and measurement evidence.
 
-This is a candidate model family, not a selected or validated model.
+I_t must not be silently interpreted as the probability that E_t exists. D_t must not be collapsed into I_t.
 
-The equations do not establish that a single latent factor is appropriate. Multidimensional, method-factor, nonlinear, and competing models must be considered.
+No universal scalar, threshold, or content taxonomy is selected here.
 
-No parameter may be assigned a scientifically meaningful value merely because it produces favorable model fit.
+## 3. Measurement quality is separate from the construct
 
-## 4. Construct boundaries
+Q_t represents observation and measurement quality.
 
-The following variables are distinct from `C*_t`:
+It may include:
 
-- `Y_t`: self-reported experience or awareness.
-- `B_t`: observable behavior.
-- `P_t`: task performance.
-- `N_t`: neural measurements or derived neural features.
-- `A_t`: arousal or wakefulness.
-- `Att_t`: attention and task engagement.
+- Availability of each measurement channel.
+- Signal quality and artifact status.
+- Missingness and invalidity.
+- Timing and synchronization quality.
+- Measurement uncertainty.
+- Whether the observation is within the validated operating range.
 
-These variables may be associated with the proposed construct, may provide imperfect indicators, or may reflect alternative mechanisms.
+Q_t is not a component of subjective experience.
 
-None is individually sufficient to define or establish `C*_t`.
+Missing, invalid, or unavailable observations must not be coded automatically as absence of experience.
 
-The measurement model must account for relevant confounding, method effects, task effects, and missingness.
+The estimator must report uncertainty and channel provenance rather than returning an unqualified point label.
 
-## 5. Initial measurement assumptions
+## 4. Observable channels remain distinct
 
-Before any confirmatory study:
+The following variables are separate from C*_t:
 
-1. The target population, temporal resolution, context, and intended interpretation must be specified.
-2. Candidate indicators must be selected independently of confirmatory outcomes.
-3. More than one measurement method should be considered where scientifically and ethically appropriate.
-4. Self-report must remain a separate measurement channel.
-5. Behavioral and performance measures must not be treated as direct readouts of subjective experience.
-6. Neural measurements must not be treated as proof of consciousness without validated inference.
-7. Wakefulness, arousal, attention, sensory input, motor output, medication, and task difficulty must be considered as potential confounds where applicable.
-8. The estimator, preprocessing, exclusions, missing-data policy, and decision thresholds must be specified before confirmatory analysis.
+- Y_t: first-person experience report.
+- B_t: observable behavior.
+- P_t: task performance.
+- N_t: neural observations or derived neural features.
+- W_t: wakefulness.
+- AR_t: arousal and autonomic observations.
+- ATT_t: attention and task engagement.
+- REP_t: report and response capacity.
+- Z_t: context, common drivers, and measured confounders.
+- R_t: independently measured physical or environmental outcome, where relevant.
 
-## 6. Competing explanations
+None of these variables is automatically identical to C*_t.
 
-Any observed association attributed to `C*_t` must be compared against plausible alternatives, including:
+A report is evidence from one observation channel, not an error-free gold standard.
 
-- general arousal or wakefulness;
-- attention and task engagement;
-- sensory processing;
-- memory and reportability;
-- motor preparation and behavioral output;
-- general cognitive performance;
-- measurement artifacts and shared-method variance;
-- task-specific or population-specific effects;
-- model misspecification and data leakage.
+Neural activity, wakefulness, attention, behavior, and task performance are not individually sufficient to establish phenomenal experience.
 
-A model that predicts observations does not automatically identify the underlying mechanism.
+## 5. HCM organization/coherence must remain a separate variable
 
-## 7. Falsification and failure conditions
+HCM may propose that informational organization, differentiation, integration, temporal continuity, or coherence is related to C*_t.
 
-The construct or its proposed measurement model must be rejected, revised, or restricted if prespecified tests demonstrate:
+For research notation only, let K_t denote a separately specified candidate organization/coherence variable.
 
-- inadequate reliability;
-- failure of expected convergent validity;
-- failure of discriminant validity;
-- failure to distinguish the construct from major competing explanations;
-- unacceptable parameter or model recovery under known synthetic ground truth;
-- material measurement non-invariance across prespecified groups or conditions;
-- unstable estimates under reasonable, prespecified sensitivity analyses;
-- failure to replicate under an independent protocol;
-- dependence on post hoc exclusions, thresholds, or model changes.
+K_t is not defined as C*_t.
 
-A failed measurement model does not prove that consciousness is absent. It means that the proposed operationalization has not earned its intended interpretation.
+The relationship between K_t and C*_t is a hypothesis requiring independent operationalization and testing.
 
-## 8. Data requirements and prohibited inferences
+The following circular procedure is prohibited:
 
-Potential future data sources may include self-report, behavioral observations, task performance, neural measurements, and contextual variables, subject to independent scientific and ethical approval.
+1. Define C*_t as a function of K_t.
+2. Calculate K_t from selected indicators.
+3. Treat the resulting K_t score as independent evidence that C*_t has been measured.
 
-No pediatric patient data shall be used in the initial validation study.
+Any future model relating K_t to C*_t must specify:
 
-Synthetic data may be used to test software correctness, parameter recovery, and model recovery when the generating process and ground truth are explicitly known.
+- The independent operational definition of K_t.
+- The observation channels used for K_t.
+- The channels used to infer C*_t.
+- Whether any channels overlap.
+- The causal or predictive direction being tested.
+- Alternative models that do not include the proposed relationship.
+- A held-out or otherwise independent validation strategy.
 
-Synthetic data cannot establish human consciousness, clinical validity, or a physical mechanism.
+No causal direction is assumed by this document.
 
-No single dataset, correlation, classifier accuracy, or statistically significant result shall be treated as sufficient validation.
+## 6. Provisional measurement model family
 
-## 9. Validation sequence
+For observation channel m, a candidate observation model is:
 
-The required sequence is:
+X_(m,t) = h_m(E_t, I_t, D_t, W_t, AR_t, ATT_t, REP_t, Z_t; theta_m) + epsilon_(m,t)
+
+where:
+
+- X_(m,t) is the observed value from channel m.
+- h_m is a channel-specific observation function.
+- theta_m contains channel-specific parameters.
+- epsilon_(m,t) represents measurement error and residual variation.
+
+A future estimator may be represented as:
+
+p(C*_t | X_(1:M,t), Z_t, Q_t)
+
+This notation is a model family, not a selected estimator.
+
+The model must preserve channel provenance, uncertainty, missingness, and competing explanations.
+
+Alternative models must include multidimensional, nonlinear, method-factor, and no-single-latent-factor formulations where justified.
+
+A model is not identified merely because software can fit it.
+
+## 7. Temporal operationalization
+
+The target interval must be defined before data collection and before confirmatory outcome inspection.
+
+The protocol must distinguish:
+
+- Experience-time interval.
+- Stimulus or event onset and offset.
+- Report-probe onset.
+- Report production time.
+- Neural or physiological measurement interval.
+- Action time.
+- Independent outcome time.
+
+A report made at time t is not automatically evidence about experience at exactly the same instant.
+
+The protocol must prespecify:
+
+1. Target interval [t0, t1].
+2. Sampling and temporal aggregation.
+3. Report delay and response latency.
+4. Overlapping-window treatment.
+5. Irregular sampling.
+6. Missing observations.
+7. Lag structure for predictive or causal links.
+
+No numerical window is selected here.
+
+## 8. Initial population boundary
+
+The first candidate validation program, if independently approved, should be restricted to communicative adult participants aged 18 years or older.
+
+This proposed scope does not automatically generalize to:
+
+- Infants or children.
+- Prolonged disorders of consciousness.
+- Non-human animals.
+- Artificial intelligence systems.
+- Other biological or non-biological substrates.
+
+No pediatric patient data shall be used in the initial validation program.
+
+Any extension requires a separate construct-validity argument, population-specific measurement review, and appropriate ethical approval.
+
+## 9. Competing explanations
+
+Any proposed association involving C*_t must be compared against:
+
+- Wakefulness and arousal.
+- Attention and task engagement.
+- Report and response capacity.
+- Memory and recall.
+- Sensory processing.
+- Motor preparation and output.
+- General cognitive performance.
+- Shared-method variance.
+- Task-specific effects.
+- Neural or physiological alternatives.
+- Measurement artifacts.
+- Common drivers and confounding.
+- Model misspecification and data leakage.
+
+Predictive improvement alone does not identify the latent construct or establish causality.
+
+## 10. Identification, calibration, and leakage controls
+
+Before estimator selection, the protocol must document:
+
+- Complete measurement and structural models.
+- Parameter constraints and scale anchors.
+- Within-person versus between-person variation.
+- Correlated residuals and shared-method effects.
+- Prior sensitivity, where applicable.
+- Local and global identifiability.
+- Observational equivalence among competing models.
+- Parameter and model recovery under known synthetic ground truth.
+- Uncertainty calibration.
+- Missingness and invalid-measurement handling.
+- Measurement invariance for every intended comparison.
+
+If Y_t is used as an outcome, the primary estimator used to predict it must exclude Y_t.
+
+If a general estimator includes Y_t, a prespecified leave-one-channel-out estimate is required for tests in which Y_t is the outcome.
+
+Cross-fitting must separate participants or sessions, not merely random rows from the same participant.
+
+Synthetic recovery tests can establish computational behavior under declared generating assumptions. They cannot establish that the recovered latent variable corresponds to phenomenal experience in humans.
+
+## 11. Falsification and failure conditions
+
+The candidate construct or its proposed measurement model must be rejected, narrowed, or revised if:
+
+- The proposed presence, degree, and content components cannot be distinguished.
+- The model is not identifiable.
+- Parameter or model recovery fails.
+- Uncertainty is materially miscalibrated.
+- Reliability is inadequate for the intended temporal scale.
+- Convergent validity fails.
+- Discriminant validity fails.
+- Wakefulness, arousal, attention, report capacity, or task performance explains the observations as well or better.
+- Required measurement invariance fails.
+- Missingness produces unsupported absence classifications.
+- Results depend on post hoc exclusions, thresholds, or model changes.
+- Held-out validation or independent replication fails.
+- Reasonable prespecified alternative models materially change the interpretation.
+
+A failed operationalization does not prove that consciousness is absent. It means the proposed measurement has not earned its intended interpretation.
+
+## 12. Validation and authorization sequence
 
 1. Independent review of the construct definition.
-2. Content-validity assessment.
+2. Content-validity review.
 3. Explicit comparison with competing constructs.
-4. Convergent and discriminant validity testing.
-5. Reliability assessment.
-6. Measurement-invariance testing for prespecified comparisons.
-7. Parameter recovery on synthetic data with known ground truth.
-8. Model recovery and model-misspecification testing.
-9. Independent review of the measurement protocol.
-10. Preregistration and independent ethics approval before any human data collection.
-11. Independent analysis and replication.
+4. Resolution of presence/degree/content decomposition.
+5. Temporal-window specification.
+6. Mathematical identification analysis.
+7. Candidate indicator review.
+8. Reliability and calibration design.
+9. Convergent and discriminant validity design.
+10. Measurement-invariance design.
+11. Synthetic parameter and model recovery.
+12. Independent review of the complete measurement protocol.
+13. Prospective ethics review and approval before any human data collection.
+14. Preregistration before confirmatory data inspection.
+15. Independent analysis and replication.
 
-No confirmatory human data collection is authorized by this document.
+Passing an earlier gate does not authorize a later gate.
 
-## 10. Limits of inference
+No instrument, numerical threshold, confirmatory estimator, human data collection, or preregistration is authorized by this document.
 
-Even a reliable and valid measurement model would not, by itself, prove:
+## 13. Limits of inference
 
-- that `C*_t` is a fundamental physical quantity;
-- that it is identical to phenomenal consciousness;
-- that it is a universal scalar across all organisms or systems;
-- that it causes physical outcomes;
-- that HCM has identified a new law of nature;
-- that a particular neural or computational implementation is necessary or sufficient for consciousness.
+Even a future reliable and valid measurement model would not by itself prove:
 
-Any such claim requires separate theoretical derivation and independent empirical evidence.
+- That C*_t is a fundamental physical quantity.
+- That C*_t is a universal scalar.
+- That K_t is identical to C*_t.
+- That HCM has established a new law of nature.
+- That C*_t causes physical outcomes.
+- That a particular neural or computational implementation is necessary or sufficient for consciousness.
 
-## 11. Current disposition
+A direct physical claim requires a separate theory-derived mechanism, independent physical outcome, dimensional derivation, identification strategy, falsifiable quantitative prediction, and independent replication.
 
-`C*_t` remains a proposed latent construct.
+## 14. Current disposition
 
-Its operational definition is provisional, its indicators are not yet validated, and its measurement model has not been independently reviewed.
+C*_t remains a proposed latent candidate construct associated with subjective experience.
 
-**Disposition: UNDER INVESTIGATION — NOT VALIDATED.**
+Its decomposition, measurement model, indicators, temporal window, calibration, reliability, invariance, and empirical validity remain unresolved.
+
+K_t remains a separate candidate organization/coherence variable whose relationship to C*_t is not established.
+
+**Disposition: CANDIDATE CONSTRUCT — AWAITING INDEPENDENT REVIEW; NOT VALIDATED.**
+
+The central HCM scientific claim remains:
+
+UNDER INVESTIGATION — NOT ESTABLISHED.
