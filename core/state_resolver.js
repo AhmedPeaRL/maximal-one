@@ -1,19 +1,19 @@
+/**
+ * Static local state resolver.
+ *
+ * No API endpoint is contacted.
+ * No remote verdict is inferred.
+ * Missing remote state is not converted into PASS or FAIL.
+ */
+
 export async function resolveState() {
-  try {
-    const verdict = await fetch('/api/state').then(r => r.json());
-    const artifact = await fetch('./public/artifact.json').then(r => r.json());
+  return {
+    field: "under_verification",
+    layer: "local_only",
+    event: null,
 
-    return {
-      field: verdict.passed ? "stable" : "probing",
-      layer: verdict.layer || "present",
-      event: artifact
-    };
-
-  } catch (e) {
-    return {
-      field: "degraded",
-      layer: "fallback",
-      event: null
-    };
-  }
+    source: "LOCAL_STATIC_FALLBACK",
+    endpoint_access: "NOT_ATTEMPTED",
+    scientific_verdict: "NOT_AVAILABLE"
+  };
 }
