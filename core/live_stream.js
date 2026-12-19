@@ -1,30 +1,15 @@
-export async function liveStream(updateFn) {
-  let lastHash = null;
+/**
+ * Automatic live polling is disabled.
+ *
+ * This module intentionally performs no fetch,
+ * no timer scheduling, and no animation-frame loop.
+ */
 
-  async function tick() {
-    try {
-      const res = await fetch('./data/live_field_state.json');
-      const text = await res.text();
-
-      const hash = await crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(text)
-      );
-
-      const hex = Array.from(new Uint8Array(hash))
-        .map(b => b.toString(16).padStart(2, "0"))
-        .join("");
-
-      if (hex !== lastHash) {
-        lastHash = hex;
-        const data = JSON.parse(text);
-        updateFn(data);
-      }
-
-    } catch {}
-
-    requestAnimationFrame(tick);
-  }
-
-  tick();
+export async function liveStream(_updateFn) {
+  return {
+    status: "DISABLED",
+    reason: "AUTOMATIC_LIVE_POLLING_DISABLED",
+    requests_sent: 0,
+    callbacks_invoked: 0
+  };
 }
