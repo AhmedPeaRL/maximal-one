@@ -1,68 +1,29 @@
-import crypto from "crypto";
+const RETIRED_PAYLOAD = Object.freeze({
+  ok: false,
+  retired: true,
+  verification_status: "NOT_AVAILABLE",
+  independent: false,
+  external_fetch_performed: false,
+  reason: "No source-bound verification service is currently authorized or deployed."
+});
 
-export async function onRequestGet() {
-  try {
-    const res = await fetch(
-      "https://raw.githubusercontent.com/ahmedpearl/maximal-one/main/public/live_truth.json"
-    );
-
-    const truth = await res.json();
-
-    return new Response(JSON.stringify({
-      integrity: calculatedHash === storedHash,
-      decision: truth.decision?.global,
-      confidence: truth.scientific_signal?.confidence
-    }), {
-      headers: { "Content-Type": "application/json" }
-    });
-
-  } catch (e) {
-    return new Response(JSON.stringify({
-      integrity: "error",
-      decision: "unknown",
-      confidence: 0
-    }));
-  }
+function retiredResponse() {
+  return new Response(JSON.stringify(RETIRED_PAYLOAD), {
+    status: 410,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
 }
 
-export default async function handler(req, res) {
-  try {
-    const truthRes = await fetch(
-      "https://raw.githubusercontent.com/ahmedpearl/maximal-one/main/public/live_truth.json"
-    );
+// Cloudflare Pages Functions-compatible export; retired, not a deployment claim.
+export async function onRequestGet() {
+  return retiredResponse();
+}
 
-    const reportRes = await fetch(
-      "https://raw.githubusercontent.com/ahmedpearl/maximal-one/main/artifacts/canonical_report.json"
-    );
-
-    const hashRes = await fetch(
-      "https://raw.githubusercontent.com/ahmedpearl/maximal-one/main/artifacts/report.hash"
-    );
-
-    const truth = await truthRes.json();
-    const reportText = await reportRes.text();
-    const storedHash = (await hashRes.text()).trim();
-
-    const calculatedHash = crypto
-      .createHash("sha256")
-      .update(reportText)
-      .digest("hex");
-
-    const integrity = calculatedHash === storedHash;
-
-    return res.json({
-      ok: true,
-      integrity,
-      calculated_hash: calculatedHash,
-      stored_hash: storedHash,
-      decision: truth?.decision?.global || "unknown",
-      confidence: truth?.scientific_signal?.confidence || null
-    });
-
-  } catch (e) {
-    return res.status(500).json({
-      ok: false,
-      error: "verification_failed"
-    });
-  }
+// Vercel-style handler-compatible export; no external fetch is performed.
+export default async function handler(_req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(410).json(RETIRED_PAYLOAD);
 }
