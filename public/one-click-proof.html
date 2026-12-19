@@ -1,55 +1,94 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>maximal-one — Live Proof</title>
-<style>
-body {
-  background: #0a0a0a;
-  color: #e6e6e6;
-  font-family: monospace;
-  padding: 40px;
-}
-.box {
-  border: 1px solid #333;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-.good { color: #00ff9c; }
-.warn { color: #ffcc00; }
-.bad { color: #ff4d4d; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="index,follow">
+  <title>MAXIMAL-ONE — Evidence Availability</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #0b0b0b;
+      color: #e6e6e6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 850px;
+      margin: 0 auto;
+    }
+    section {
+      margin: 18px 0;
+      padding: 20px;
+      border: 1px solid #383838;
+      border-radius: 8px;
+      background: #111;
+    }
+    .status {
+      color: #f0c674;
+      font-weight: 700;
+    }
+    .muted { color: #aaa; }
+    a { color: #a8c7fa; }
+    code { overflow-wrap: anywhere; }
+  </style>
 </head>
 <body>
+<main>
+  <h1>MAXIMAL-ONE — Evidence Availability</h1>
 
-<h1>maximal-one — Live Irreducible Proof</h1>
+  <section>
+    <h2>Canonical report</h2>
+    <p class="status">CANONICAL_REPORT_NOT_PRESENT</p>
+    <p>
+      No canonical report is available at the expected repository path.
+      This page does not generate, infer, or fabricate a replacement.
+    </p>
+    <p>
+      The absence of a report is not a scientific PASS, FAIL,
+      or verdict about the HCM hypothesis.
+    </p>
+  </section>
 
-<div class="box">
-  <h2>Truth State</h2>
-  <pre id="truth">loading...</pre>
-</div>
+  <section>
+    <h2>Evidence boundary</h2>
+    <ul>
+      <li>Report availability: ABSENT — NOT VERIFIED.</li>
+      <li>Scientific claim: UNDER INVESTIGATION — NOT ESTABLISHED.</li>
+      <li>Independent replication: NOT ESTABLISHED.</li>
+      <li>Validated consciousness measure: NOT ESTABLISHED.</li>
+      <li>Physical causal mechanism: NOT ESTABLISHED.</li>
+    </ul>
+  </section>
 
-<div class="box">
-  <h2>Reproducibility Signal</h2>
-  <pre id="report">loading...</pre>
-</div>
+  <section>
+    <h2>Verification policy</h2>
+    <p>
+      No remote report is requested automatically.
+      No backend is contacted.
+      No proof-chain mutation is attempted.
+      No scientific decision is inferred from missing files.
+    </p>
+  </section>
 
-<script>
-async function load() {
-  try {
-    const truth = await fetch("live_truth.json").then(r => r.json());
-    document.getElementById("truth").textContent = JSON.stringify(truth, null, 2);
+  <section>
+    <h2>Project resources</h2>
+    <p><a href="../">Project home</a></p>
+    <p><a href="verify.html">Verification page</a></p>
+  </section>
 
-    const report = await fetch("repro_bundle/canonical_report.json").then(r => r.json());
-    document.getElementById("report").textContent = JSON.stringify(report.spectral_profile, null, 2);
-
-  } catch (e) {
-    document.body.innerHTML += "<p class='bad'>Failed to load live data</p>";
-  }
-}
-
-load();
-</script>
-
+  <footer class="muted">
+    <p>
+      Evidence chain:
+      Original Finding → Exact Patch → Regression Evidence →
+      Exact-Commit Rescan → Independent Review → Disposition
+    </p>
+  </footer>
+</main>
 </body>
 </html>
