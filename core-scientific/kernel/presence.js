@@ -1,14 +1,9 @@
-import { Rhythm } from "./rhythm.js";
-
-window.addEventListener("mousemove", () => {
-  Rhythm.state = "disturbed";
-  Rhythm.observe();
-});
-
-import { VoiceGate } from "./voice-gate.js";
-
-export function delegatePresenceSignal(signal, source) {
-  return VoiceGate.speak(signal, source);
+// Fail-closed compatibility surface. No browser listeners, speech output, or inferred presence.
+export async function delegatePresenceSignal(_signal, _source) {
+  return {
+    status: "DISABLED_NO_VALIDATED_PRESENCE_GATE",
+    accepted: false,
+    emitted: false,
+    scientific_verdict: "NOT_AVAILABLE"
+  };
 }
-
-window.__SOVEREIGN_WITNESS__ = witness;
