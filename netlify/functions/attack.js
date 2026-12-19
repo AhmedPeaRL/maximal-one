@@ -1,23 +1,17 @@
-export async function handler(event) {
-  try {
-    const body = JSON.parse(event.body || "{}");
-
-    if (!body.attack) {
-      return { statusCode: 400, body: "No attack provided" };
-    }
-
-    // مجرد تسجيل للهجوم
-    console.log("External attack:", body.attack);
-
-    return {
-      statusCode: 200,
-      body: JSON.stringify({
-        accepted: true,
-        message: "Attack recorded and will be evaluated"
-      })
-    };
-
-  } catch (e) {
-    return { statusCode: 500, body: "Error" };
-  }
+export async function handler() {
+  return {
+    statusCode: 410,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    body: JSON.stringify({
+      ok: false,
+      retired: true,
+      accepted: false,
+      evaluation_performed: false,
+      external_dispatch_enabled: false,
+      reason: "This legacy attack handler is retired. No attack was evaluated, accepted, or dispatched."
+    })
+  };
 }
