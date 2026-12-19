@@ -1,19 +1,18 @@
-export async function appendProof(entry) {
-  try {
-    const res = await fetch('./public/proof_chain.json');
-    const chain = await res.json();
+/**
+ * Public proof-chain mutation is disabled.
+ *
+ * This browser-facing module performs no network request,
+ * no file write, and no proof-chain mutation.
+ *
+ * Repository artifacts must be produced by a separately
+ * reviewed and authorized validation process.
+ */
 
-    chain.entries.push(entry);
-
-    await fetch('/api/update-proof-chain', {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(chain)
-    });
-
-  } catch (e) {
-    console.log("Proof chain update failed");
-  }
+export async function appendProof(_entry) {
+  return {
+    status: "DISABLED",
+    reason: "PUBLIC_PROOF_CHAIN_MUTATION_DISABLED",
+    network_requests_sent: 0,
+    mutations_performed: 0
+  };
 }
