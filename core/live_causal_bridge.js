@@ -1,28 +1,15 @@
-export async function sendWitnessToSystem(input) {
-  try {
-    const res = await fetch("https://api.github.com/repos/ahmedpearl/maximal-one/dispatches", {
-      method: "POST",
-      headers: {
-        "Accept": "application/vnd.github+json",
-        "Authorization": "Bearer YOUR_GITHUB_TOKEN",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        event_type: "external_witness",
-        client_payload: {
-          input,
-          timestamp: new Date().toISOString()
-        }
-      })
-    });
+/**
+ * Remote GitHub dispatch from the browser is disabled.
+ *
+ * No token, secret, endpoint, or dispatch request
+ * is used by this browser-facing module.
+ */
 
-    if (!res.ok) {
-      throw new Error("Dispatch failed");
-    }
-
-    return { status: "sent" };
-
-  } catch (e) {
-    return { status: "error", error: e.message };
-  }
+export async function sendWitnessToSystem(_input) {
+  return {
+    status: "DISABLED",
+    reason: "REMOTE_GITHUB_DISPATCH_DISABLED",
+    network_requests_sent: 0,
+    credentials_used: false
+  };
 }
