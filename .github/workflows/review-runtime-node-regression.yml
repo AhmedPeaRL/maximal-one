@@ -12,6 +12,7 @@ on:
       - "core-scientific/**"
       - "infrastructure/**"
       - "tests/browser-runtime/**"
+      - "docs/assurance/RUNTIME_REVIEW_EVIDENCE_REGISTER_20261219_V3.md"
       - ".github/workflows/review-runtime-node-regression.yml"
       - ".github/workflows/runtime-browser-readonly-review.yml"
 
@@ -38,7 +39,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Record runtime versions
         run: |
