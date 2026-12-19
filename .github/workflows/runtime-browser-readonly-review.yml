@@ -15,9 +15,9 @@ on:
       - "**/*.css"
       - "package.json"
       - "package-lock.json"
-      - "docs/assurance/RUNTIME_LOCAL_CHROMIUM_REVIEW_PROTOCOL_V1.md"
-      - "scripts/browser_entry_graph_audit.py"
-      - "tests/browser-runtime/playwright_readonly.py"
+      - "docs/assurance/RUNTIME_LOCAL_CHROMIUM_REVIEW_PROTOCOL_V2.md"
+      - "scripts/browser_entry_graph_audit_v2.py"
+      - "tests/browser-runtime/**"
       - ".github/workflows/runtime-browser-readonly-review.yml"
 
 permissions:
@@ -43,7 +43,10 @@ jobs:
           python3 --version
 
       - name: Build bounded browser entry graph
-        run: python3 scripts/browser_entry_graph_audit.py --output artifacts/browser-runtime/browser-entry-graph.json
+        run: python3 scripts/browser_entry_graph_audit_v2.py --output artifacts/browser-runtime/browser-entry-graph.json
+
+      - name: Test graph and link-crawl classification helpers
+        run: python3 -m unittest discover -s tests/browser-runtime -p 'test_*.py' -v
 
       - name: Install pinned Playwright
         run: |
