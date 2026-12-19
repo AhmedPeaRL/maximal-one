@@ -1,21 +1,25 @@
-// external_truth_anchor.js
-// binds truth to irreversible external hash
-
 export async function externalTruthAnchor(result) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(JSON.stringify(result));
+  const subtle = globalThis.crypto?.subtle;
 
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  if (!subtle) {
+    throw new Error("Web Crypto unavailable");
+  }
 
-  const hash = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+  const bytes = new TextEncoder().encode(
+    JSON.stringify(result)
+  );
 
-  // bind to public time source
-  const timestamp = new Date().toISOString();
+  const digest = await subtle.digest("SHA-256", bytes);
+
+  const hash = Array.from(
+    new Uint8Array(digest),
+    byte => byte.toString(16).padStart(2, "0")
+  ).join("");
 
   return {
     hash,
-    timestamp,
-    anchor: `HCM-${hash.slice(0, 16)}`
+    timestamp: new Date().toISOString(),
+    anchor: `LOCAL-${hash.slice(0, 16)}`,
+    external_verification: false
   };
 }
