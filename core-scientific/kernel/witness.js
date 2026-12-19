@@ -1,7 +1,9 @@
-import { Rhythm } from "./rhythm.js";
-
-setInterval(() => {
-  if (Date.now() - Rhythm.timestamp > 3000) {
-    Rhythm.state = "still";
-  }
-}, 1000);
+// Fail-closed compatibility surface. No rhythm loop, timer, network, or claim of observation.
+export async function witness(_input) {
+  return {
+    event: null,
+    status: "DISABLED_NO_VALIDATED_WITNESS_MODEL",
+    execution_performed: false,
+    scientific_verdict: "NOT_AVAILABLE"
+  };
+}
