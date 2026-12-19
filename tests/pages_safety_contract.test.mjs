@@ -65,6 +65,28 @@ test("verification page does not claim independent verification", async () => {
   assert.doesNotMatch(html, /HASH MATCH/i);
 });
 
+test("browser state resolver remains local-only", async () => {
+  const source = await read("../core/state_resolver.js");
+
+  assert.doesNotMatch(
+    source,
+    /\bfetch\s*\(/i,
+    "Browser state resolver must not perform network requests"
+  );
+
+  assert.match(
+    source,
+    /layer:\s*["']local_only["']/,
+    "Browser state resolver must explicitly identify local-only state"
+  );
+
+  assert.match(
+    source,
+    /field:\s*["']under_verification["']/,
+    "Browser state resolver must preserve the unverified status"
+  );
+});
+
 test("retired API handlers perform no external fetch", async () => {
   const paths = [
     "../api/commit_witness.js",
