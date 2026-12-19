@@ -1,59 +1,47 @@
-import crypto from "crypto";
-
-/**
- * Irreducible Reality Anchor
- * Binds system state to non-controllable external signals
- */
-
 export async function bindIrreducibleReality() {
-  const anchors = [];
+  const anchors = [
+    {
+      type: "local_wall_clock",
+      value: new Date().toISOString()
+    }
+  ];
 
-  // 1) Time Anchor (Non-reversible)
-  const now = Date.now();
-  anchors.push({
-    type: "time",
-    value: now,
-  });
-
-  // 2) Public entropy (cannot be faked easily)
-  try {
-    const res = await fetch("https://worldtimeapi.org/api/ip", { cache: "no-store" });
-    const data = await res.json();
-
+  if (
+    globalThis.performance &&
+    typeof globalThis.performance.now === "function"
+  ) {
     anchors.push({
-      type: "world_time_api",
-      value: data.utc_datetime || null,
-    });
-  } catch {
-    anchors.push({
-      type: "world_time_api",
-      value: "unreachable",
+      type: "local_monotonic_clock_ms",
+      value: globalThis.performance.now()
     });
   }
 
-  // 3) Browser entropy
-  anchors.push({
-    type: "navigator",
-    value: navigator.userAgent,
-  });
+  const subtle = globalThis.crypto?.subtle;
 
-  // 4) Screen entropy
-  anchors.push({
-    type: "screen",
-    value: `${window.innerWidth}x${window.innerHeight}`,
-  });
+  if (!subtle) {
+    throw new Error(
+      "Web Crypto unavailable; local anchor was not created"
+    );
+  }
 
-  // 5) Hash everything
-  const raw = JSON.stringify(anchors);
+  const bytes = new TextEncoder().encode(
+    JSON.stringify(anchors)
+  );
 
-  const hash = crypto
-    .createHash("sha256")
-    .update(raw)
-    .digest("hex");
+  const digest = await subtle.digest("SHA-256", bytes);
+
+  const hash = Array.from(
+    new Uint8Array(digest),
+    byte => byte.toString(16).padStart(2, "0")
+  ).join("");
 
   return {
     anchors,
     hash,
-    timestamp: now,
+    timestamp: Date.now(),
+    provenance: {
+      scope: "LOCAL_BROWSER_OBSERVATION_ONLY",
+      external_source: false
+    }
   };
 }
