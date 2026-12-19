@@ -21,7 +21,7 @@ export async function systemSpine(input, modules) {
   });
 
   // 3. Envelope integrity
-  const envelope = buildEnvelope({
+  const envelope = await buildEnvelope({
     ...field,
     reality_anchor: reality
   });
