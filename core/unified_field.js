@@ -1,19 +1,32 @@
-// unified_field.js
-// Stable deterministic binding layer
+import { resolveState } from "./state_resolver.js";
+import { bindSystemLayers } from "./system_binding.js";
 
-import { resolveState } from './state_resolver.js';
-import { bindSystemLayers } from './system_binding.js';
+export async function unifiedField(context) {
+  const normalized =
+    typeof context === "string"
+      ? { input: context }
+      : context && typeof context === "object"
+        ? context
+        : {};
 
-export async function unifiedField(input) {
+  const input =
+    typeof normalized.input === "string"
+      ? normalized.input
+      : "";
+
+  const realityAnchor =
+    normalized.reality_anchor ?? null;
+
   const state = await resolveState();
 
   const base = {
     input,
+    reality_anchor: realityAnchor,
     layer: state.layer || "unknown",
     field: state.field || "unstable"
   };
 
-  const signature = await generateSignature(input, base);
+  const signature = await generateSignature(base);
 
   const field = {
     ...base,
@@ -21,25 +34,52 @@ export async function unifiedField(input) {
     signature
   };
 
-  const bound = bindSystemLayers(input, field.layer, input.length);
+  const bound = bindSystemLayers(
+    input,
+    field.layer,
+    input.length
+  );
 
   field.event = synthesizeEvent(field, bound);
 
-  return field;
+  return {
+    ...field,
+
+    // No scientific estimator is connected here.
+    alpha: null,
+    sigma: null,
+    confidence: null,
+    drift: null,
+
+    measurement_status:
+      "NOT_COMPUTED_NO_SCIENTIFIC_ESTIMATOR"
+  };
 }
 
-// deterministic hashing
-async function generateSignature(input, state) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(input + JSON.stringify(state));
+async function generateSignature(payload) {
+  const subtle = globalThis.crypto?.subtle;
 
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  if (!subtle) {
+    throw new Error(
+      "Web Crypto unavailable; local signature was not created"
+    );
+  }
 
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  const bytes = new TextEncoder().encode(
+    JSON.stringify(payload)
+  );
+
+  const digest = await subtle.digest(
+    "SHA-256",
+    bytes
+  );
+
+  return Array.from(
+    new Uint8Array(digest),
+    byte => byte.toString(16).padStart(2, "0")
+  ).join("");
 }
 
-// event generator
 function synthesizeEvent(field, bound) {
   const base = field.signature.slice(0, 8);
 
