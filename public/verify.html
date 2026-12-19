@@ -1,83 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>MAXIMAL-ONE VERIFIER</title>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAXIMAL-ONE — Verification Availability</title>
   <style>
     body {
+      max-width: 850px;
+      margin: 40px auto;
+      padding: 20px;
+      font-family: monospace;
+      line-height: 1.65;
       background: #0b0b0b;
       color: #e0e0e0;
-      font-family: monospace;
-      padding: 40px;
     }
-
-    button {
-      margin-top: 20px;
-      padding: 10px 20px;
-      background: transparent;
-      border: 1px solid #444;
-      color: #e0e0e0;
-      cursor: pointer;
-    }
-
-    pre {
-      margin-top: 20px;
+    section {
+      margin: 18px 0;
+      padding: 20px;
+      border: 1px solid #383838;
+      border-radius: 8px;
       background: #111;
-      padding: 15px;
-      overflow-x: auto;
     }
+    .status {
+      color: #f0c674;
+      font-weight: 700;
+    }
+    a { color: #a8c7fa; }
   </style>
 </head>
-
 <body>
+<main>
+  <h1>MAXIMAL-ONE — Verification Availability</h1>
 
-<h1>MAXIMAL-ONE • INDEPENDENT VERIFIER</h1>
+  <section>
+    <h2>Canonical report</h2>
+    <p class="status">CANONICAL_REPORT_NOT_PRESENT</p>
+    <p>
+      No canonical report is available at the expected repository path.
+    </p>
+    <p>
+      This page does not generate, infer, or fabricate a replacement.
+    </p>
+  </section>
 
-<div>
-This page verifies the system WITHOUT trusting it.
-</div>
+  <section>
+    <h2>Verification status</h2>
+    <ul>
+      <li>Report availability: ABSENT — NOT VERIFIED.</li>
+      <li>Hash comparison: NOT PERFORMED.</li>
+      <li>External attestation: NOT ESTABLISHED.</li>
+      <li>Digital signature: NOT ESTABLISHED.</li>
+      <li>Independent verification: NOT PERFORMED.</li>
+    </ul>
+  </section>
 
-<button id="verify">Run Verification</button>
+  <section>
+    <h2>Scientific boundary</h2>
+    <p>
+      Missing evidence is not a PASS or FAIL result.
+    </p>
+    <p>
+      HCM central claim:
+      UNDER INVESTIGATION — NOT ESTABLISHED.
+    </p>
+  </section>
 
-<pre id="output">Waiting...</pre>
-
-<script>
-async function verify() {
-  const out = document.getElementById("output");
-  out.innerText = "Running...\n";
-
-  try {
-    const report = await fetch('../artifacts/canonical_report.json');
-    const reportData = await report.json();
-
-    const hashFile = await fetch('../artifacts/report.hash');
-    const expectedHash = (await hashFile.text()).trim();
-
-    const encoder = new TextEncoder();
-    const data = encoder.encode(JSON.stringify(reportData));
-
-    const digest = await crypto.subtle.digest('SHA-256', data);
-    const actualHash = Array.from(new Uint8Array(digest))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-
-    const valid = actualHash === expectedHash;
-
-    out.innerText =
-      "HASH MATCH: " + valid + "\n\n" +
-      "EXPECTED: " + expectedHash + "\n" +
-      "ACTUAL:   " + actualHash + "\n\n" +
-      "ALPHA: " + reportData.spectral_profile.estimated_alpha + "\n" +
-      "SIGMA: " + reportData.spectral_profile.bootstrap_std + "\n";
-
-  } catch (e) {
-    out.innerText = "ERROR:\n" + e.message;
-  }
-}
-
-document.getElementById("verify").onclick = verify;
-</script>
-
+  <section>
+    <p><a href="../">Project home</a></p>
+    <p><a href="../docs/">Documentation</a></p>
+  </section>
+</main>
 </body>
 </html>
