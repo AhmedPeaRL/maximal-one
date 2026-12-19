@@ -1,0 +1,63 @@
+name: Runtime Local Chromium Read-only Review
+
+on:
+  push:
+    branches:
+      - review/main-pages-runtime-remediation-9749de9
+    paths:
+      - "index.html"
+      - "**/*.html"
+      - "**/*.htm"
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "**/*.json"
+      - "**/*.css"
+      - "package.json"
+      - "package-lock.json"
+      - "docs/assurance/RUNTIME_LOCAL_CHROMIUM_REVIEW_PROTOCOL_V1.md"
+      - "scripts/browser_entry_graph_audit.py"
+      - "tests/browser-runtime/playwright_readonly.py"
+      - ".github/workflows/runtime-browser-readonly-review.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-browser-readonly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  local-browser-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Verify exact checkout
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 --version
+
+      - name: Build bounded browser entry graph
+        run: python3 scripts/browser_entry_graph_audit.py --output artifacts/browser-runtime/browser-entry-graph.json
+
+      - name: Install pinned Playwright
+        run: |
+          python3 -m pip install --disable-pip-version-check playwright==1.55.0
+          python3 -m playwright install --with-deps chromium
+
+      - name: Run read-only local Chromium traversal
+        run: python3 tests/browser-runtime/playwright_readonly.py
+
+      - name: Upload exact-commit browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: runtime-browser-readonly-${{ github.sha }}
+          path: artifacts/browser-runtime/
+          if-no-files-found: warn
+          retention-days: 90
