@@ -101,8 +101,25 @@ def scan_js(source,text,base_line=1):
             e=js_edge(source,text,m.start(),kind,"'"+m.group(1)+"'",base_line=base_line)
             if e: out.append(e)
     for m in DYNAMIC_RE.finditer(text):
-        e=js_edge(source,text,m.start(),'dynamic-import',m.group(1),True,base_line)
-        if e: out.append(e)
+        e = js_edge(
+            source,
+            text,
+            m.start(),
+            "dynamic-import",
+            m.group(1),
+            False,
+            base_line
+        )
+
+        if e and e["classification"] == "RESOLVED":
+            e["reason"] = (
+                "Literal dynamic-import target exists: "
+                f"{e.get('resolved_target')}; "
+                "invocation/execution is not established."
+            )
+
+        if e:
+            out.append(e)
     for rx,kind,dyn in CALLS:
         for m in rx.finditer(text):
             expr=m.group(1).split(',',1)[0].strip(); e=js_edge(source,text,m.start(),kind,expr,dyn,base_line)
