@@ -5,11 +5,12 @@ on:
     branches:
       - review/main-pages-runtime-remediation-9749de9
     paths:
+      - "api/**"
+      - "netlify/functions/**"
+      - "worker.js"
       - "core/**"
-      - "docs/dashboard.js"
-      - "scientific/index.html"
-      - "core-scientific/simulation/index.html"
-      - "public/verify.html"
+      - "core-scientific/**"
+      - "infrastructure/**"
       - "tests/browser-runtime/**"
       - ".github/workflows/review-runtime-node-regression.yml"
 
@@ -22,12 +23,16 @@ concurrency:
 
 jobs:
   node-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-
     steps:
       - name: Checkout exact pushed commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - name: Verify exact checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -40,5 +45,4 @@ jobs:
           npm --version
 
       - name: Run browser-runtime regression tests
-        run: |
-          node --test tests/browser-runtime/*.test.js
+        run: node --test tests/browser-runtime/*.test.js
