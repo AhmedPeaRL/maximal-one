@@ -1,21 +1,32 @@
-// external_truth_anchor.js
-// binds truth to irreversible external hash
+import { sha256LocalDigest } from "./local_digest.js";
+
+/**
+ * Compatibility-preserving export.
+ *
+ * This function computes a local digest.
+ * It does not establish external truth or external attestation.
+ */
 
 export async function externalTruthAnchor(result) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(JSON.stringify(result));
+  const serialized = JSON.stringify(result);
+  const localDigest = await sha256LocalDigest(serialized);
 
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-
-  const hash = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
-
-  // bind to public time source
   const timestamp = new Date().toISOString();
 
   return {
-    hash,
+    hash: localDigest,
+    local_digest: localDigest,
+
+    digest_algorithm: "SHA-256",
+    digest_scope: "LOCAL_PAYLOAD_ONLY",
+
+    // Compatibility field; the prefix makes its local nature explicit.
+    anchor: `LOCAL-DIGEST-${localDigest.slice(0, 16)}`,
+
     timestamp,
-    anchor: `HCM-${hash.slice(0, 16)}`
+
+    classification: "LOCAL_DIGEST_ONLY",
+    external_attestation: false,
+    digital_signature: false
   };
 }
