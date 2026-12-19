@@ -13,6 +13,7 @@ on:
       - "infrastructure/**"
       - "tests/browser-runtime/**"
       - "docs/assurance/RUNTIME_REVIEW_EVIDENCE_REGISTER_20261219_V3.md"
+      - "docs/assurance/RUNTIME_REVIEW_EVIDENCE_REGISTER_20261219_V4.md"
       - ".github/workflows/review-runtime-node-regression.yml"
       - ".github/workflows/runtime-browser-readonly-review.yml"
 
