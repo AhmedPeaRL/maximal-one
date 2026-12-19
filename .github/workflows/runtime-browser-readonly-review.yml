@@ -17,6 +17,7 @@ on:
       - "package-lock.json"
       - "docs/assurance/RUNTIME_LOCAL_CHROMIUM_REVIEW_PROTOCOL_V2.md"
       - "docs/assurance/RUNTIME_REVIEW_EVIDENCE_REGISTER_20261219_V3.md"
+      - "docs/assurance/RUNTIME_REVIEW_EVIDENCE_REGISTER_20261219_V4.md"
       - "scripts/browser_entry_graph_audit_v2.py"
       - "tests/browser-runtime/**"
       - ".github/workflows/runtime-browser-readonly-review.yml"
