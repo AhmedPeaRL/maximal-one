@@ -117,6 +117,9 @@ jobs:
               "mutating_requests_blocked": 0,
               "external_requests_blocked": 0,
               "api_get_requests_observed": [],
+              "api_requests_sent": 0,
+              "api_requests_blocked": 0,
+              "api_attempts_blocked": [],
               "api_mutating_attempts_blocked": [],
               "status": "NOT_RUN",
           }
@@ -137,30 +140,54 @@ jobs:
                       request = request_route.request
                       parsed = urlparse(request.url)
                       method = request.method.upper()
+
+                      is_allowed_origin = (
+                          parsed.scheme == "https"
+                          and parsed.hostname == ALLOWED_HOST
+                      )
+
+                      is_api_route = (
+                          parsed.path == "/api"
+                          or parsed.path.startswith("/api/")
+                      )
+
                       reason = None
 
-                      if (
-                          parsed.scheme != "https"
-                          or parsed.hostname != ALLOWED_HOST
-                      ):
+                      if not is_allowed_origin:
                           reason = "EXTERNAL_OR_NON_HTTPS_REQUEST"
+
+                      elif is_api_route:
+                          reason = "API_ROUTE_BLOCKED_BY_POLICY"
+
                       elif method not in {"GET", "HEAD"}:
                           reason = "NON_GET_METHOD"
 
                       if reason is not None:
-                          blocked_signatures.add((method, request.url))
+                          blocked_signatures.add(
+                              (method, request.url)
+                          )
+
                           item = {
                               "url": request.url,
                               "method": method,
                               "reason": reason,
                           }
+
                           report["blocked_requests"].append(item)
 
-                          if reason == "NON_GET_METHOD":
+                          if method not in {"GET", "HEAD"}:
                               report["mutating_requests_blocked"] += 1
-                              if parsed.path.startswith("/api/"):
-                                  report["api_mutating_attempts_blocked"].append(item)
-                          else:
+
+                          if is_allowed_origin and is_api_route:
+                              report["api_requests_blocked"] += 1
+                              report["api_attempts_blocked"].append(item)
+
+                              if method not in {"GET", "HEAD"}:
+                                  report[
+                                      "api_mutating_attempts_blocked"
+                                  ].append(item)
+
+                          elif reason == "EXTERNAL_OR_NON_HTTPS_REQUEST":
                               report["external_requests_blocked"] += 1
 
                           request_route.abort("blockedbyclient")
@@ -170,6 +197,7 @@ jobs:
                           "url": request.url,
                           "method": method,
                       })
+
                       request_route.continue_()
 
                   page.route("**/*", guard)
@@ -251,9 +279,21 @@ jobs:
 
           report["api_get_requests_observed"] = [
               item for item in report["requests_allowed"]
-              if urlparse(item["url"]).path.startswith("/api/")
+              if (
+                  urlparse(item["url"]).path == "/api"
+                  or urlparse(item["url"]).path.startswith("/api/")
+              )
               and item["method"] in {"GET", "HEAD"}
           ]
+
+          report["api_requests_sent"] = sum(
+              1
+              for item in report["requests_allowed"]
+              if (
+                  urlparse(item["url"]).path == "/api"
+                  or urlparse(item["url"]).path.startswith("/api/")
+              )
+          )
 
           report["mutating_requests_sent"] = sum(
               item["method"] not in {"GET", "HEAD"}
@@ -282,6 +322,7 @@ jobs:
 
           mutation_boundary_ok = report["mutating_requests_sent"] == 0
           external_boundary_ok = report["external_requests_sent"] == 0
+          api_boundary_ok = report["api_requests_sent"] == 0
           no_blocked_attempts = not report["blocked_requests"]
 
           report["route_availability"] = (
@@ -296,6 +337,9 @@ jobs:
           report["external_network_boundary_status"] = (
               "PASS" if external_boundary_ok else "REVIEW_REQUIRED"
           )
+          report["api_boundary_status"] = (
+              "PASS" if api_boundary_ok else "REVIEW_REQUIRED"
+          )
           report["blocked_attempt_disposition"] = (
               "NONE_OBSERVED" if no_blocked_attempts
               else "BLOCKED_BEFORE_NETWORK_REQUIRES_REVIEW"
@@ -306,6 +350,7 @@ jobs:
               "Only HTTPS GET and HEAD requests to ahmedpearl.github.io are allowed through.",
               "All non-GET/HEAD requests are aborted before network dispatch.",
               "All external or non-HTTPS requests are aborted before network dispatch.",
+              "All /api routes, including GET and HEAD, are blocked before network dispatch.",
               "No interactive controls are clicked and no input is submitted.",
               "A blocked request is an observed attempt, not a sent request.",
               "This is bounded browser/runtime evidence, not scientific evidence.",
@@ -314,7 +359,8 @@ jobs:
           report["status"] = (
               "PASS"
               if routes_ok and runtime_ok and mutation_boundary_ok
-              and external_boundary_ok and no_blocked_attempts
+              and external_boundary_ok and api_boundary_ok
+              and no_blocked_attempts
               else "REVIEW_REQUIRED"
           )
 
