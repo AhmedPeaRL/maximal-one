@@ -1,0 +1,108 @@
+name: Workflow Caller Graph V1 (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - ".github/workflows/**"
+      - "**/action.yml"
+      - "**/action.yaml"
+      - "scripts/workflow_caller_graph_v1.rb"
+      - "tests/workflow_caller_graph_v1_test.rb"
+      - "schemas/workflow_caller_graph_v1.schema.json"
+      - ".github/workflows/workflow-caller-graph-review-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-caller-graph-v1-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    name: Test and inventory exact review commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact review branch and SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Verify Ruby and run regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby --version
+          ruby tests/workflow_caller_graph_v1_test.rb
+
+      - name: Generate exact-commit workflow caller graph
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          ruby scripts/workflow_caller_graph_v1.rb \
+            --expected-commit "$EXPECTED_SHA" \
+            --json-out artifacts/workflow_caller_graph_v1.json
+          test -s artifacts/workflow_caller_graph_v1.json
+
+      - name: Validate graph contract and counts
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ruby -rjson -rdigest -e '
+            report = JSON.parse(File.read("artifacts/workflow_caller_graph_v1.json"))
+            schema = JSON.parse(File.read("schemas/workflow_caller_graph_v1.schema.json"))
+            abort "schema mismatch" unless report["schema"] == schema["title"]
+            abort "commit mismatch" unless report["source_commit"] == ENV.fetch("EXPECTED_SHA")
+            abort "edge count mismatch" unless report["edge_count"] == report["edges"].length
+            allowed = %w[RESOLVED UNRESOLVED DYNAMIC UNSUPPORTED]
+            report["edges"].each do |edge|
+              abort "invalid status" unless allowed.include?(edge["status"])
+              abort "non-resolved edge has false target" if edge["status"] != "RESOLVED" && edge["to"] && edge["reason"] == "LOCAL_FILE_EXISTS"
+            end
+            counts = allowed.to_h { |s| [s, report["edges"].count { |e| e["status"] == s }] }
+            abort "status counts mismatch" unless counts == report["status_counts"]
+            puts JSON.pretty_generate({source_commit: report["source_commit"], scope: report["scope"], edge_count: report["edge_count"], status_counts: counts, issues: report["issues"].length})
+          '
+
+      - name: Create artifact checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum \
+            scripts/workflow_caller_graph_v1.rb \
+            tests/workflow_caller_graph_v1_test.rb \
+            schemas/workflow_caller_graph_v1.schema.json \
+            artifacts/workflow_caller_graph_v1.json \
+            > artifacts/SHA256SUMS.txt
+          sha256sum -c artifacts/SHA256SUMS.txt
+
+      - name: Upload exact-commit evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: workflow-caller-graph-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/workflow_caller_graph_v1.json
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: warn
+          retention-days: 90
