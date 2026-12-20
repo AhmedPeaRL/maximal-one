@@ -1,0 +1,108 @@
+name: JavaScript Caller Graph V3 (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "**/*.js"
+      - "**/*.mjs"
+      - "**/*.cjs"
+      - "scripts/javascript_caller_graph_audit_v3.mjs"
+      - "tests/javascript_caller_graph_audit_v3.test.mjs"
+      - "schemas/javascript_caller_graph_v3.schema.json"
+      - ".github/workflows/javascript-caller-graph-review-v3.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: javascript-caller-graph-v3-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  caller-graph:
+    name: Test and inventory exact review commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify review branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Install pinned parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund acorn@8.19.0
+          node --input-type=module -e '
+          import { version } from "acorn";
+          if (version !== "8.19.0") throw new Error(`Expected Acorn 8.19.0, found ${version}`);
+          console.log(`Verified Acorn ${version}`);
+          '
+
+      - name: Run caller graph regression tests
+        run: node --test tests/javascript_caller_graph_audit_v3.test.mjs
+
+      - name: Generate exact-commit caller graph
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          node scripts/javascript_caller_graph_audit_v3.mjs \
+            --expected-commit "$EXPECTED_SHA" \
+            --json-out artifacts/javascript_caller_graph_audit_v3.json
+          test -s artifacts/javascript_caller_graph_audit_v3.json
+
+      - name: Validate report contract
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('artifacts/javascript_caller_graph_audit_v3.json', 'utf8'));
+          const schema = JSON.parse(fs.readFileSync('schemas/javascript_caller_graph_v3.schema.json', 'utf8'));
+          if (report.schema !== schema.title) throw new Error('Schema title mismatch');
+          if (report.source_commit !== process.env.EXPECTED_SHA) throw new Error('Source commit mismatch');
+          if (!Array.isArray(report.edges) || !Array.isArray(report.issues)) throw new Error('Missing arrays');
+          const allowed = new Set(['RESOLVED', 'UNRESOLVED', 'DYNAMIC', 'UNSUPPORTED']);
+          for (const edge of report.edges) if (!allowed.has(edge.status)) throw new Error(`Invalid edge status: ${edge.status}`);
+          for (const edge of report.edges) {
+            if (edge.status === 'RESOLVED' && (!edge.target || !edge.reason)) throw new Error('Resolved edge missing target/reason');
+            if (edge.status !== 'RESOLVED' && edge.target !== null) throw new Error('Non-resolved edge must not claim a target');
+          }
+          console.log(JSON.stringify({ source_commit: report.source_commit, files_scanned: report.files_scanned, edge_count: report.edge_count, status_counts: report.status_counts, issues: report.issues.length }, null, 2));
+          NODE
+
+      - name: Upload exact-commit evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: javascript-caller-graph-v3-${{ github.run_id }}
+          path: artifacts/javascript_caller_graph_audit_v3.json
+          if-no-files-found: warn
+          retention-days: 90
