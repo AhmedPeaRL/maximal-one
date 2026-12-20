@@ -126,6 +126,69 @@ def command_and_script(tokens)
   nil
 end
 
+def workspace_root_expression?(value)
+  normalized = value.to_s.strip
+  normalized.match?(/\A\$\{\{\s*github\.workspace\s*\}\}\z/) ||
+    %w[$GITHUB_WORKSPACE ${GITHUB_WORKSPACE}].include?(normalized)
+end
+
+def python_unittest_discovery(tokens)
+  return nil unless tokens.length >= 4
+  return nil unless File.basename(tokens[0].to_s).match?(/\Apython(?:3(?:\.\d+)?)?\z/)
+  return nil unless tokens[1, 3] == ["-m", "unittest", "discover"]
+
+  start_dir = "."
+  pattern = "test*.py"
+  tokens.each_with_index do |token, index|
+    next unless %w[-s --start-directory -p --pattern].include?(token)
+
+    value = tokens[index + 1]
+    next unless value
+
+    if %w[-s --start-directory].include?(token)
+      start_dir = value
+    else
+      pattern = value
+    end
+  end
+  [start_dir, pattern]
+end
+
+def unittest_discovery_edge(root, from, cwd, dynamic_cwd, start_dir, pattern, detail, line)
+  if dynamic_cwd
+    return edge(from: from, to: start_dir, kind: "PYTHON_TEST_DISCOVERY",
+                status: "DYNAMIC", reason: "WORKING_DIRECTORY_NOT_STATIC",
+                detail: "#{detail};pattern=#{pattern}", line: line)
+  end
+
+  candidate = File.expand_path(start_dir, cwd)
+  root_abs = File.expand_path(root)
+  unless candidate == root_abs || candidate.start_with?(root_abs + File::SEPARATOR)
+    return edge(from: from, to: start_dir, kind: "PYTHON_TEST_DISCOVERY",
+                status: "UNSUPPORTED", reason: "PATH_ESCAPES_REPOSITORY",
+                detail: "#{detail};pattern=#{pattern}", line: line)
+  end
+
+  unless pattern == File.basename(pattern) && !pattern.include?("..")
+    return edge(from: from, to: rel(root, candidate), kind: "PYTHON_TEST_DISCOVERY",
+                status: "UNSUPPORTED", reason: "UNSUPPORTED_TEST_DISCOVERY_PATTERN",
+                detail: "#{detail};pattern=#{pattern}", line: line)
+  end
+
+  unless Dir.exist?(candidate)
+    return edge(from: from, to: rel(root, candidate), kind: "PYTHON_TEST_DISCOVERY",
+                status: "UNRESOLVED", reason: "TEST_DISCOVERY_DIRECTORY_NOT_FOUND",
+                detail: "#{detail};pattern=#{pattern}", line: line)
+  end
+
+  matches = Dir.glob(File.join(candidate, pattern)).select { |path| File.file?(path) }
+  status = matches.empty? ? "UNRESOLVED" : "RESOLVED"
+  reason = matches.empty? ? "UNITTEST_DISCOVERY_NO_MATCHING_FILES" : "UNITTEST_DISCOVERY_MATCHES_FILES"
+  edge(from: from, to: rel(root, candidate), kind: "PYTHON_TEST_DISCOVERY",
+       status: status, reason: reason,
+       detail: "#{detail};pattern=#{pattern};matches=#{matches.length}", line: line)
+end
+
 def scan_run_block(root, from, run_text, initial_cwd, detail_prefix)
   edges = []
   cwd = initial_cwd
@@ -139,7 +202,10 @@ def scan_run_block(root, from, run_text, initial_cwd, detail_prefix)
       first = tokens[0] == "env" ? tokens[1] : tokens[0]
       if File.basename(first.to_s) == "cd"
         dest = tokens[1] == "--" ? tokens[2] : tokens[1]
-        if dest.nil? || dest == "-" || dest.match?(/\$|\$\{|`/)
+        if workspace_root_expression?(dest)
+          cwd = File.expand_path(root)
+          dynamic_cwd = false
+        elsif dest.nil? || dest == "-" || dest.match?(/\$|\$\{|`/)
           dynamic_cwd = true
         else
           root_abs = File.expand_path(root)
@@ -160,6 +226,13 @@ def scan_run_block(root, from, run_text, initial_cwd, detail_prefix)
             end
           end
         end
+        next
+      end
+      if (discovery = python_unittest_discovery(tokens))
+        start_dir, pattern = discovery
+        edges << unittest_discovery_edge(
+          root, from, cwd, dynamic_cwd, start_dir, pattern, detail_prefix, line_no
+        )
         next
       end
       found = command_and_script(tokens)
@@ -237,7 +310,7 @@ def workflow_edges(root, file, data)
       edges << action_or_workflow_edge(root, from, step["uses"], detail) if step["uses"]
       next unless step["run"]
       wd = step["working-directory"] || default_wd || "."
-      if wd.to_s.match?(/\$\{|\$[A-Za-z_]|`/)
+      if !workspace_root_expression?(wd) && wd.to_s.match?(/\$\{|\$[A-Za-z_]|`/)
         initial = File.expand_path(".", root)
         edges << edge(from: from, to: wd.to_s, kind: "WORKING_DIRECTORY", status: "DYNAMIC", reason: "WORKING_DIRECTORY_EXPRESSION", detail: detail)
         # The run block still gets scanned, but its relative paths remain dynamic.
@@ -247,7 +320,7 @@ def workflow_edges(root, file, data)
           edges << e
         end
       else
-        initial = File.expand_path(wd.to_s, root)
+        initial = workspace_root_expression?(wd) ? File.expand_path(root) : File.expand_path(wd.to_s, root)
         root_abs = File.expand_path(root)
         if initial != root_abs && !initial.start_with?(root_abs + File::SEPARATOR)
           edges << edge(from: from, to: wd.to_s, kind: "WORKING_DIRECTORY", status: "UNSUPPORTED", reason: "WORKING_DIRECTORY_ESCAPES_REPOSITORY", detail: detail)
