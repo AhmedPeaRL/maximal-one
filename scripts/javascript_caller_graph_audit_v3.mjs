@@ -212,8 +212,11 @@ function analyzeModule(file, source, ast, root, knownFiles) {
       if (node.computed && node.property.type !== 'Literal') return { status: 'DYNAMIC', target: null, reason: 'COMPUTED_MEMBER', symbol: null };
       const key = staticKey(node.property);
       if (node.object.type === 'Identifier') {
-        const imported = imports.get(node.object.name);
-        if (imported?.imported === '*' && imported.status === 'RESOLVED') return { status: 'RESOLVED', target: imported.target, symbol: key, reason: 'NAMESPACE_IMPORT_MEMBER' };
+        const objectBinding = lookup(scope, node.object.name);
+        if (objectBinding?.kind === 'import') {
+          const imported = imports.get(node.object.name);
+          if (imported?.imported === '*' && imported.status === 'RESOLVED') return { status: 'RESOLVED', target: imported.target, symbol: key, reason: 'NAMESPACE_IMPORT_MEMBER' };
+        }
       }
       if (node.object.type === 'ThisExpression') return { status: 'DYNAMIC', target: null, reason: 'THIS_MEMBER_REQUIRES_CLASS_DISPATCH', symbol: key };
       return { status: 'DYNAMIC', target: null, reason: 'MEMBER_DISPATCH_NOT_PROVEN', symbol: key };
@@ -232,7 +235,12 @@ function analyzeModule(file, source, ast, root, knownFiles) {
       const caller = owner ? (owner.id?.name ?? `<anonymous@${owner.loc?.start.line ?? '?' }>` ) : '<module>';
       const isDynamicImport = node.callee.type === 'Import';
       const isEval = node.callee.type === 'Identifier' && ['eval','Function'].includes(node.callee.name);
-      if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'require') {
+      const isUnshadowedRequire =
+        node.type === 'CallExpression' &&
+        node.callee.type === 'Identifier' &&
+        node.callee.name === 'require' &&
+        !lookup(effectiveScope, 'require');
+      if (isUnshadowedRequire) {
         const specifier = node.arguments[0]?.type === 'Literal' && typeof node.arguments[0].value === 'string' ? node.arguments[0].value : null;
         const resolution = resolveLocal(root, file, specifier);
         const status = specifier === null ? 'DYNAMIC' : resolution.status;
