@@ -217,7 +217,7 @@ def scan_run_block(root, from, run_text, initial_cwd, detail_prefix)
   edges = []
   cwd = initial_cwd
   dynamic_cwd = false
-  logical_shell_lines(run_text).each_with_index(1) do |raw, line_no|
+  logical_shell_lines(run_text).each.with_index(1) do |raw, line_no|
     line = raw.strip
     next if line.empty? || line.start_with?("#")
     command_segments(line).each do |tokens|
