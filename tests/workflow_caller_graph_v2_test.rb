@@ -119,4 +119,56 @@ class WorkflowCallerGraphV2Test < Minitest::Test
     assert_equal head, build_report(root: root, expected_commit: head)["source_commit"]
     assert_raises(RuntimeError) { build_report(root: root, expected_commit: "0" * 40) }
   end
+
+  def test_github_workspace_expression_resolves_to_repository_root
+    root = fixture({
+      ".github/workflows/main.yml" => "jobs:\n  x:\n    steps:\n      - working-directory: ${{ github.workspace }}\n        run: python scripts/run.py\n",
+      "scripts/run.py" => "print('ok')\n"
+    })
+    e = build_report(root: root)["edges"].find { |x| x["kind"] == "PYTHON_SOURCE_LINK" }
+    assert_equal "RESOLVED", e["status"]
+    assert_equal "scripts/run.py", e["to"]
+  end
+
+  def test_github_workspace_shell_cd_resolves_to_repository_root
+    root = fixture({
+      ".github/workflows/main.yml" => "jobs:\n  x:\n    steps:\n      - run: |\n          cd \"$GITHUB_WORKSPACE\"\n          python scripts/run.py\n",
+      "scripts/run.py" => "print('ok')\n"
+    })
+    e = build_report(root: root)["edges"].find { |x| x["kind"] == "PYTHON_SOURCE_LINK" }
+    assert_equal "RESOLVED", e["status"]
+    assert_equal "scripts/run.py", e["to"]
+  end
+
+  def test_unknown_working_directory_expression_remains_dynamic
+    root = fixture({
+      ".github/workflows/main.yml" => "jobs:\n  x:\n    steps:\n      - working-directory: ${{ inputs.directory }}\n        run: python scripts/run.py\n",
+      "scripts/run.py" => "print('must not be guessed')\n"
+    })
+    e = build_report(root: root)["edges"].find { |x| x["kind"] == "PYTHON_SOURCE_LINK" }
+    assert_equal "DYNAMIC", e["status"]
+    assert_equal "WORKING_DIRECTORY_NOT_STATIC", e["reason"]
+  end
+
+  def test_unittest_discovery_pattern_is_not_a_direct_script_path
+    root = fixture({
+      ".github/workflows/main.yml" => "jobs:\n  x:\n    steps:\n      - run: python -m unittest discover -s tests -p 'test_sample.py' -v\n",
+      "tests/test_sample.py" => "import unittest\n"
+    })
+    report = build_report(root: root)
+    e = report["edges"].find { |x| x["kind"] == "PYTHON_TEST_DISCOVERY" }
+    assert_equal "RESOLVED", e["status"]
+    assert_equal "UNITTEST_DISCOVERY_MATCHES_FILES", e["reason"]
+    refute report["edges"].any? { |x| x["kind"] == "PYTHON_SOURCE_LINK" && x["to"].to_s.include?("test_sample.py") }
+  end
+
+  def test_unittest_discovery_without_matching_tests_remains_unresolved
+    root = fixture({
+      ".github/workflows/main.yml" => "jobs:\n  x:\n    steps:\n      - run: python -m unittest discover -s tests -p 'test_missing.py' -v\n",
+      "tests/test_present.py" => "import unittest\n"
+    })
+    e = build_report(root: root)["edges"].find { |x| x["kind"] == "PYTHON_TEST_DISCOVERY" }
+    assert_equal "UNRESOLVED", e["status"]
+    assert_equal "UNITTEST_DISCOVERY_NO_MATCHING_FILES", e["reason"]
+  end
 end
