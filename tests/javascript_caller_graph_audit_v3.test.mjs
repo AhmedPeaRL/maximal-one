@@ -81,3 +81,35 @@ test('marks a non-literal CommonJS require as dynamic', () => {
   const report = buildReport({ root });
   assert.ok(report.edges.some(e => e.kind === 'COMMONJS_REQUIRE' && e.status === 'DYNAMIC'));
 });
+
+test('parses static ES module imports and resolves imported calls', () => {
+  const root = fixture({
+    'a.js': 'import { helper } from "./b.js";\nhelper();\n',
+    'b.js': 'export function helper() {}\n'
+  });
+  const report = buildReport({ root });
+  assert.equal(report.modules['a.js'].parse_status, 'PARSED');
+  assert.ok(report.edges.some(e =>
+    e.from === 'a.js' && e.callee === 'helper' &&
+    e.status === 'RESOLVED' && e.reason === 'LOCAL_IMPORT'
+  ));
+});
+
+test('does not let a parameter shadowing an import resolve to the imported symbol', () => {
+  const root = fixture({
+    'a.js': 'import { helper } from "./b.js";\nfunction invoke(helper) { helper(); }\n',
+    'b.js': 'export function helper() {}\n'
+  });
+  const report = buildReport({ root });
+  const call = report.edges.find(e => e.from === 'a.js' && e.callee === 'helper' && e.kind === 'CALL');
+  assert.equal(call.status, 'UNRESOLVED');
+  assert.equal(call.reason, 'NON_CALLABLE_PARAMETER');
+});
+
+test('includes unsupported edges in the issue register', () => {
+  const root = fixture({ 'a.cjs': 'require("node:fs");\n' });
+  const report = buildReport({ root });
+  const edge = report.edges.find(e => e.kind === 'COMMONJS_REQUIRE');
+  assert.equal(edge.status, 'UNSUPPORTED');
+  assert.ok(report.issues.some(i => i.file === 'a.cjs' && i.status === 'UNSUPPORTED'));
+});
