@@ -8,6 +8,7 @@ on:
       - ".github/workflows/**"
       - "**/action.yml"
       - "**/action.yaml"
+      - "docs/assurance/**"
       - "scripts/workflow_caller_graph_v2.rb"
       - "tests/workflow_caller_graph_v2_test.rb"
       - "schemas/workflow_caller_graph_v2.schema.json"
