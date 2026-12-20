@@ -7,6 +7,7 @@ on:
     paths:
       - "api/**"
       - "netlify/functions/**"
+      - "docs/assurance/**"
       - "tests/endpoint_fail_closed_matrix.test.mjs"
       - "tests/test_endpoint_fail_closed_matrix.py"
       - ".github/workflows/endpoint-fail-closed-review-v1.yml"
