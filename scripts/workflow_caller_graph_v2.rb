@@ -189,11 +189,35 @@ def unittest_discovery_edge(root, from, cwd, dynamic_cwd, start_dir, pattern, de
        detail: "#{detail};pattern=#{pattern};matches=#{matches.length}", line: line)
 end
 
+def logical_shell_lines(text)
+  lines = []
+  buffer = +""
+
+  text.to_s.each_line do |raw|
+    part = raw.chomp
+    if buffer.empty?
+      buffer = part
+    else
+      buffer << " " << part.lstrip
+    end
+
+    if buffer.rstrip.end_with?("\\")
+      buffer = buffer.rstrip.sub(/\\\z/, " ")
+    else
+      lines << buffer
+      buffer = +""
+    end
+  end
+
+  lines << buffer unless buffer.empty?
+  lines
+end
+    
 def scan_run_block(root, from, run_text, initial_cwd, detail_prefix)
   edges = []
   cwd = initial_cwd
   dynamic_cwd = false
-  run_text.to_s.each_line.with_index(1) do |raw, line_no|
+  logical_shell_lines(run_text).each_with_index(1) do |raw, line_no|
     line = raw.strip
     next if line.empty? || line.start_with?("#")
     command_segments(line).each do |tokens|
@@ -232,6 +256,18 @@ def scan_run_block(root, from, run_text, initial_cwd, detail_prefix)
         start_dir, pattern = discovery
         edges << unittest_discovery_edge(
           root, from, cwd, dynamic_cwd, start_dir, pattern, detail_prefix, line_no
+        )
+        next
+      end
+      if File.basename(tokens[0].to_s) == "eval"
+        edges << edge(
+          from: from,
+          to: tokens.drop(1).join(" "),
+          kind: "SHELL_EVAL",
+          status: "DYNAMIC",
+          reason: "INDIRECT_SHELL_EVAL_NOT_RESOLVED",
+          detail: detail_prefix,
+          line: line_no
         )
         next
       end
