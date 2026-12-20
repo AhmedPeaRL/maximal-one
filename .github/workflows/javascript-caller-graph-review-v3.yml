@@ -8,6 +8,7 @@ on:
       - "**/*.js"
       - "**/*.mjs"
       - "**/*.cjs"
+      - "docs/assurance/**"
       - "scripts/javascript_caller_graph_audit_v3.mjs"
       - "tests/javascript_caller_graph_audit_v3.test.mjs"
       - "schemas/javascript_caller_graph_v3.schema.json"
