@@ -113,3 +113,27 @@ test('includes unsupported edges in the issue register', () => {
   assert.equal(edge.status, 'UNSUPPORTED');
   assert.ok(report.issues.some(i => i.file === 'a.cjs' && i.status === 'UNSUPPORTED'));
 });
+
+test('does not resolve a namespace import when a parameter shadows it', () => {
+  const root = fixture({
+    'a.js': 'import * as helpers from "./b.js";\nfunction invoke(helpers) { helpers.run(); }\n',
+    'b.js': 'export function run() {}\n'
+  });
+  const report = buildReport({ root });
+  const call = report.edges.find(e => e.from === 'a.js' && e.kind === 'CALL' && e.callee === 'run');
+  assert.equal(call.status, 'DYNAMIC');
+  assert.equal(call.reason, 'MEMBER_DISPATCH_NOT_PROVEN');
+  assert.notEqual(call.target, 'b.js');
+});
+
+test('does not treat a locally declared require function as CommonJS loading', () => {
+  const root = fixture({
+    'a.cjs': 'function require(value) { return value; }\nrequire("./b.cjs");\n',
+    'b.cjs': 'module.exports = {};\n'
+  });
+  const report = buildReport({ root });
+  const call = report.edges.find(e => e.from === 'a.cjs' && e.kind === 'CALL' && e.callee === 'require');
+  assert.equal(call.status, 'RESOLVED');
+  assert.equal(call.reason, 'LOCAL_FUNCTION');
+  assert.equal(report.edges.some(e => e.from === 'a.cjs' && e.kind === 'COMMONJS_REQUIRE'), false);
+});
