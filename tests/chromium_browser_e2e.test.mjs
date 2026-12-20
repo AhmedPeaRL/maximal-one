@@ -425,6 +425,29 @@ test(
         output.decision_action,
         "HOLD"
       );
+ 
+      // Recompute request counters before asserting them.
+      report.api_requests_sent =
+        report.requests_allowed.filter(item =>
+          new URL(item.url).pathname.startsWith("/api/")
+        ).length;
+
+      report.mutating_requests_sent =
+        report.requests_allowed.filter(item =>
+          !["GET", "HEAD"].includes(item.method)
+        ).length;
+
+      report.external_requests_sent =
+        report.requests_allowed.filter(item =>
+          new URL(item.url).origin !== origin
+        ).length;
+
+      assert.equal(report.controls_clicked, 1);
+      assert.equal(report.browser_interaction_performed, true);
+
+      assert.equal(report.api_requests_sent, 0);
+      assert.equal(report.mutating_requests_sent, 0);
+      assert.equal(report.external_requests_sent, 0);
 
       // Any attempted external, API, or mutating request
       // is a failure, even though the guard blocks it safely.
