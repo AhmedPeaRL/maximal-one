@@ -171,4 +171,35 @@ class WorkflowCallerGraphV2Test < Minitest::Test
     assert_equal "UNRESOLVED", e["status"]
     assert_equal "UNITTEST_DISCOVERY_NO_MATCHING_FILES", e["reason"]
   end
+
+  def test_backslash_continuation_resolves_script_target
+    root = fixture({
+      ".github/workflows/main.yml" =>
+        "jobs:\n  x:\n    steps:\n      - run: |\n          python \\\n            scripts/run.py\n",
+      "scripts/run.py" => "print('ok')\n"
+    })
+
+    e = build_report(root: root)["edges"].find do |edge|
+      edge["kind"] == "PYTHON_SOURCE_LINK"
+    end
+
+    assert_equal "RESOLVED", e["status"]
+    assert_equal "scripts/run.py", e["to"]
+  end
+
+  def test_eval_is_kept_dynamic
+    root = fixture({
+      ".github/workflows/main.yml" =>
+        "jobs:\n  x:\n    steps:\n      - run: |\n          eval \"$COMMAND\"\n"
+    })
+
+    e = build_report(root: root)["edges"].find do |edge|
+      edge["kind"] == "SHELL_EVAL"
+    end
+
+    refute_nil e
+    assert_equal "DYNAMIC", e["status"]
+    assert_equal "INDIRECT_SHELL_EVAL_NOT_RESOLVED", e["reason"]
+  end
+
 end
