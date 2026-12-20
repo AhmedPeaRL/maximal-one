@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HCM_WORKFLOW_CALLER_GRAPH_V2",
+  "type": "object",
+  "required": ["schema", "repository", "source_commit", "scope", "documents", "edges", "edge_count", "status_counts", "issues", "limitations", "scanner_sha256"],
+  "properties": {
+    "schema": {"const": "HCM_WORKFLOW_CALLER_GRAPH_V2"},
+    "repository": {"type": "string"},
+    "source_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "scope": {"type": "object"},
+    "documents": {"type": "array", "items": {"type": "object", "required": ["path", "sha256", "document_type", "parse_status"]}},
+    "edges": {"type": "array", "items": {"type": "object", "required": ["from", "to", "kind", "status", "reason"], "properties": {"status": {"enum": ["RESOLVED", "UNRESOLVED", "DYNAMIC", "UNSUPPORTED"]}}}},
+    "edge_count": {"type": "integer", "minimum": 0},
+    "status_counts": {"type": "object", "required": ["RESOLVED", "UNRESOLVED", "DYNAMIC", "UNSUPPORTED"]},
+    "issues": {"type": "array"},
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "scanner_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}
