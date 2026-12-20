@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HCM_JAVASCRIPT_CALLER_GRAPH_V3",
+  "type": "object",
+  "required": ["schema", "source_commit", "parser", "files_scanned", "edge_count", "status_counts", "status", "modules", "edges", "issues", "limitations"],
+  "properties": {
+    "schema": { "const": "HCM_JAVASCRIPT_CALLER_GRAPH_V3" },
+    "source_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "parser": {
+      "type": "object", "required": ["name", "version"],
+      "properties": { "name": { "const": "Acorn" }, "version": { "type": "string" } },
+      "additionalProperties": false
+    },
+    "files_scanned": { "type": "integer", "minimum": 0 },
+    "edge_count": { "type": "integer", "minimum": 0 },
+    "status_counts": {
+      "type": "object", "required": ["RESOLVED", "UNRESOLVED", "DYNAMIC", "UNSUPPORTED"],
+      "properties": {
+        "RESOLVED": { "type": "integer", "minimum": 0 },
+        "UNRESOLVED": { "type": "integer", "minimum": 0 },
+        "DYNAMIC": { "type": "integer", "minimum": 0 },
+        "UNSUPPORTED": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "status": { "enum": ["REVIEW_REQUIRED", "STATIC_SCAN_COMPLETED_WITH_LIMITATIONS"] },
+    "modules": { "type": "object", "additionalProperties": { "type": "object" } },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["caller", "callee", "from", "line", "kind", "status", "target", "reason"],
+        "properties": {
+          "caller": { "type": "string" },
+          "callee": { "type": ["string", "null"] },
+          "from": { "type": "string" },
+          "line": { "type": ["integer", "null"] },
+          "kind": { "type": "string" },
+          "status": { "enum": ["RESOLVED", "UNRESOLVED", "DYNAMIC", "UNSUPPORTED"] },
+          "target": { "type": ["string", "null"] },
+          "reason": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "issues": { "type": "array", "items": { "type": "object" } },
+    "limitations": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}
