@@ -21,13 +21,37 @@ function walk(node, visit, parent = null) {
 }
 
 function parseSource(source, file) {
+  const options = {
+    ecmaVersion: 'latest',
+    locations: true,
+    allowHashBang: true,
+    allowReturnOutsideFunction: true
+  };
+
   try {
-    return { status: 'PARSED', ast: parse(source, {
-      ecmaVersion: 'latest', sourceType: 'unambiguous', locations: true,
-      allowHashBang: true, allowReturnOutsideFunction: true
-    }) };
-  } catch (error) {
-    return { status: 'PARSE_FAILED', error: `${error.name}: ${error.message}`, file };
+    return {
+      status: 'PARSED',
+      ast: parse(source, {
+        ...options,
+        sourceType: 'module'
+      })
+    };
+  } catch (moduleError) {
+    try {
+      return {
+        status: 'PARSED',
+        ast: parse(source, {
+          ...options,
+          sourceType: 'script'
+        })
+      };
+    } catch (scriptError) {
+      return {
+        status: 'PARSE_FAILED',
+        error: `module: ${moduleError.name}: ${moduleError.message}; script: ${scriptError.name}: ${scriptError.message}`,
+        file
+      };
+    }
   }
 }
 
@@ -105,10 +129,26 @@ function analyzeModule(file, source, ast, root, knownFiles) {
     if (node.type === 'VariableDeclarator') {
       const kind = parentScope?.kind === 'module' || parentScope?.kind === 'block' ? 'variable' : 'variable';
       for (const name of patternNames(node.id)) bind(scope, name, { kind, node: node.init, name });
-    }
+    }    
     if (node.type === 'ImportDeclaration') {
       const resolved = resolveLocal(root, file, node.source.value);
-      for (const spec of node.specifiers) imports.set(spec.local.name, { source: node.source.value, imported: spec.type === 'ImportDefaultSpecifier' ? 'default' : spec.type === 'ImportNamespaceSpecifier' ? '*' : spec.imported.name, ...resolved });
+      for (const spec of node.specifiers) {
+        imports.set(spec.local.name, {
+          source: node.source.value,
+          imported:
+            spec.type === 'ImportDefaultSpecifier'
+              ? 'default'
+              : spec.type === 'ImportNamespaceSpecifier'
+                ? '*'
+                : spec.imported.name,
+          ...resolved
+        });
+        bind(scope, spec.local.name, {
+          kind: 'import',
+          node: spec,
+          name: spec.local.name
+        });
+      }
     }
     if (node.type === 'ExportNamedDeclaration') {
       if (node.declaration) {
@@ -141,10 +181,32 @@ function analyzeModule(file, source, ast, root, knownFiles) {
       if (binding?.kind === 'variable' && binding.node) {
         if (functionLike(binding.node)) return { status: 'RESOLVED', target: file, symbol: node.name, reason: 'FUNCTION_VALUE' };
         if (binding.node.type === 'Identifier') return describeCallee(binding.node, scope);
+      }  
+      if (binding?.kind === 'import') {
+        const imported = imports.get(node.name);
+        if (imported) {
+          return imported.status === 'RESOLVED'
+            ? {
+                status: 'RESOLVED',
+                target: imported.target,
+                symbol: imported.imported,
+                reason: 'LOCAL_IMPORT'
+              }
+            : {
+                ...imported,
+                symbol: imported.imported,
+                reason: 'IMPORT_TARGET_NOT_RESOLVED'
+              };
+        }
       }
-      const imported = imports.get(node.name);
-      if (imported) return imported.status === 'RESOLVED' ? { status: 'RESOLVED', target: imported.target, symbol: imported.imported, reason: 'LOCAL_IMPORT' } : { ...imported, symbol: imported.imported, reason: 'IMPORT_TARGET_NOT_RESOLVED' };
-      return { status: 'UNRESOLVED', target: null, symbol: node.name, reason: binding ? `NON_CALLABLE_${binding.kind.toUpperCase()}` : 'NO_STATIC_BINDING' };
+      return {
+        status: 'UNRESOLVED',
+        target: null,
+        symbol: node.name,
+        reason: binding
+          ? `NON_CALLABLE_${binding.kind.toUpperCase()}`
+          : 'NO_STATIC_BINDING'
+      };
     }
     if (node?.type === 'MemberExpression') {
       if (node.computed && node.property.type !== 'Literal') return { status: 'DYNAMIC', target: null, reason: 'COMPUTED_MEMBER', symbol: null };
@@ -196,7 +258,17 @@ function analyzeModule(file, source, ast, root, knownFiles) {
       }
     }
   });
-  for (const edge of edges) if (edge.status === 'UNRESOLVED' || edge.status === 'DYNAMIC') issues.push({ file, line: edge.line, status: edge.status, reason: edge.reason, callee: edge.callee });
+  for (const edge of edges) {
+    if (edge.status !== 'RESOLVED') {
+      issues.push({
+        file,
+        line: edge.line,
+        status: edge.status,
+        reason: edge.reason,
+        callee: edge.callee
+      });
+    }
+  }
   return { file, source_sha256: sha256(source), parse_status: 'PARSED', imports: Object.fromEntries(imports), exports: Object.fromEntries(exports), edges, issues };
 }
 
