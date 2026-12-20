@@ -1,0 +1,98 @@
+name: Endpoint Fail-Closed Matrix V1 (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "api/**"
+      - "netlify/functions/**"
+      - "tests/endpoint_fail_closed_matrix.test.mjs"
+      - "tests/test_endpoint_fail_closed_matrix.py"
+      - ".github/workflows/endpoint-fail-closed-review-v1.yml"
+      - ".github/workflows/workflow-caller-graph-review-v2.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: endpoint-fail-closed-v1-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  offline-handler-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify branch and exact SHA
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/review/type1-v4-remediation"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+
+      - name: Run Node HTTP handler matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          node --test tests/endpoint_fail_closed_matrix.test.mjs
+
+      - name: Run Python helper matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          python --version
+          python -m unittest -v tests.test_endpoint_fail_closed_matrix
+
+      - name: Write exact-commit test evidence
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          paths = [
+              "api/challenge.js", "api/commit_witness.js", "api/dispatch.js",
+              "api/live-state.js", "api/public_reproduce_endpoint.py", "api/public_verify.js",
+              "api/public_witness_endpoint.js", "api/reality-sync.js", "api/reproduce.js",
+              "api/thndr-dispatch.js", "api/update-proof-chain.js", "api/verify-truth.js",
+              "netlify/functions/attack.js", "netlify/functions/witness.js",
+              "tests/endpoint_fail_closed_matrix.test.mjs", "tests/test_endpoint_fail_closed_matrix.py"
+          ]
+          manifest = {
+              "schema": "HCM_ENDPOINT_FAIL_CLOSED_MATRIX_V1",
+              "source_commit": os.environ["EXPECTED_SHA"],
+              "network_requests_performed_by_tests": False,
+              "production_endpoints_called": False,
+              "mutations_performed": False,
+              "files": [{"path": p, "sha256": hashlib.sha256(Path(p).read_bytes()).hexdigest()} for p in paths],
+              "interpretation": "Offline handler contract tests only; this does not prove deployment, route reachability, authentication, or authorization."
+          }
+          Path("artifacts/endpoint_fail_closed_matrix.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+          PY
+          sha256sum artifacts/endpoint_fail_closed_matrix.json > artifacts/SHA256SUMS.txt
+          sha256sum -c artifacts/SHA256SUMS.txt
+
+      - name: Upload exact-commit evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: endpoint-fail-closed-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/endpoint_fail_closed_matrix.json
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: warn
+          retention-days: 90
