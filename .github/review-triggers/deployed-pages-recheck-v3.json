@@ -1,16 +1,24 @@
 {
   "schema": "HCM_PAGES_GET_ONLY_EXACT_PARITY_TRIGGER_V3",
-  "request_id": "2026-12-19-pages-chromium-and-byte-parity-recheck-4cb950b",
-  "purpose": "Trigger read-only deployed Pages Chromium runtime assurance and exact byte parity against the exact Main source commit captured by the workflows.",
+  "request_id": "2026-12-20-main-pages-guarded-runtime-parity-recheck-719cf361",
+  "purpose": "Trigger guarded deployed Pages Chromium runtime assurance and exact static byte parity against the exact Main source commit captured by the workflows. All API routes are blocked before network dispatch.",
   "review_branch": "review/type1-v4-remediation",
   "deployment_source": "main",
   "deployment_directory": "/(root)",
   "allowed_http_method": "GET",
+  "browser_allowed_methods": [
+    "GET",
+    "HEAD"
+  ],
+  "static_parity_method": "GET",
   "redirects_followed": false,
-  "browser_javascript_execution": false,
+  "browser_redirect_policy": "Same-host HTTPS final URL required; external and non-HTTPS requests are blocked.",
+  "browser_javascript_execution": true,
   "interactive_controls_authorized": false,
   "api_endpoint_invocation_authorized": false,
+  "api_routes_blocked_before_dispatch": true,
   "mutating_requests_authorized": false,
+  "external_requests_authorized": false,
   "main_modification_authorized": false,
   "pages_setting_change_authorized": false,
   "scientific_claim_promotion_authorized": false
