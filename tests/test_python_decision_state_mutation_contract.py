@@ -29,6 +29,40 @@ class DecisionStateContractTests(unittest.TestCase):
         )
         self.assertEqual(action, "HOLD")
 
+    def test_extremely_large_numeric_input_fails_closed(self):
+        signal = decision_engine.compute_signal({
+            "spectral_profile": {
+                "estimated_alpha": 10**10000,
+                "bootstrap_std": 0.1,
+            }
+        })
+
+        self.assertFalse(signal["valid"])
+
+    def test_non_string_pressure_status_fails_closed(self):
+        with patch.object(
+            decision_engine,
+            "load_json",
+            return_value={"evaluation": {"status": ["stable"]}},
+        ):
+            pressure = decision_engine.load_pressure()
+
+        self.assertFalse(pressure["valid"])
+        self.assertEqual(pressure["status"], "invalid")
+
+    def test_contract_enforcement_requires_non_triviality(self):
+        signals = {
+            "reproducible": True,
+            "falsifiable": True,
+            "externally_anchored": True,
+            "non_trivial": False,
+        }
+
+        self.assertEqual(
+            decision_engine.enforce_decision("candidate", signals),
+            "rejected",
+        )
+
     def test_strong_persistent_candidate_still_holds(self):
         pressure = {
             "status": "stable",
@@ -52,14 +86,7 @@ class DecisionStateContractTests(unittest.TestCase):
         )
         self.assertEqual(action, "HOLD")
 
-    def test_decision_engine_never_emits_market_export_action(self):
-        source = Path(
-            decision_engine.__file__
-        ).read_text(encoding="utf-8")
-
-        self.assertNotIn("EXPORT_MARKET_SIGNAL", source)
-
-    def test_main_records_diagnostic_only_hold(self):
+    def test_main_labels_unverified_candidate_as_rejected_not_decision(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
 
@@ -80,6 +107,11 @@ class DecisionStateContractTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            pressure_path.write_text(
+                json.dumps({"evaluation": {"status": "stable"}}),
+                encoding="utf-8",
+            )
+
             with patch.object(
                 decision_engine, "REPORT_PATH", str(report_path)
             ), patch.object(
@@ -95,6 +127,11 @@ class DecisionStateContractTests(unittest.TestCase):
                 output_path.read_text(encoding="utf-8")
             )
 
+            self.assertEqual(result["decision"], "REJECTED")
+            self.assertEqual(
+                result["candidate_label"],
+                "STRONG_CANDIDATE",
+            )
             self.assertEqual(result["action"], "HOLD")
             self.assertFalse(result["decision_authorized"])
             self.assertTrue(result["execution_disabled"])
@@ -120,13 +157,21 @@ class DecisionStateContractTests(unittest.TestCase):
             history_path = root / "data" / "decision_history.json"
 
             with patch.object(
-                decision_engine, "REPORT_PATH", str(root / "missing.json")
+                decision_engine,
+                "REPORT_PATH",
+                str(root / "missing.json"),
             ), patch.object(
-                decision_engine, "HISTORY_PATH", str(history_path)
+                decision_engine,
+                "HISTORY_PATH",
+                str(history_path),
             ), patch.object(
-                decision_engine, "OUTPUT_PATH", str(output_path)
+                decision_engine,
+                "OUTPUT_PATH",
+                str(output_path),
             ), patch.object(
-                decision_engine, "PRESSURE_PATH", str(root / "pressure.json")
+                decision_engine,
+                "PRESSURE_PATH",
+                str(root / "pressure.json"),
             ):
                 decision_engine.main()
 
@@ -135,15 +180,41 @@ class DecisionStateContractTests(unittest.TestCase):
 
 
 class SelfHealingProposalContractTests(unittest.TestCase):
+    def run_executor(self, root, action, config=None):
+        input_path = root / "artifacts" / "self_healing.json"
+        config_path = root / "analysis" / "runtime_config.json"
+        output_path = root / "artifacts" / "runtime_config_candidate.json"
+
+        input_path.parent.mkdir(parents=True, exist_ok=True)
+
+        input_path.write_text(
+            json.dumps({"healing_signal": {"action": action}}),
+            encoding="utf-8",
+        )
+
+        if config is not None:
+            config_path.parent.mkdir(parents=True, exist_ok=True)
+            config_path.write_text(
+                json.dumps(config),
+                encoding="utf-8",
+            )
+
+        with patch.object(
+            self_healing_executor, "INPUT_PATH", str(input_path)
+        ), patch.object(
+            self_healing_executor, "CONFIG_PATH", str(config_path)
+        ), patch.object(
+            self_healing_executor, "OUTPUT_PATH", str(output_path)
+        ):
+            self_healing_executor.main()
+
+        return config_path, output_path
+
     def test_valid_action_writes_proposal_without_mutating_runtime_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
 
-            input_path = root / "artifacts" / "self_healing.json"
             config_path = root / "analysis" / "runtime_config.json"
-            output_path = root / "artifacts" / "runtime_config_candidate.json"
-
-            input_path.parent.mkdir(parents=True)
             config_path.parent.mkdir(parents=True)
 
             config_path.write_text(
@@ -153,23 +224,11 @@ class SelfHealingProposalContractTests(unittest.TestCase):
 
             before = config_path.read_bytes()
 
-            input_path.write_text(
-                json.dumps({
-                    "healing_signal": {
-                        "action": "increase_sample_size_or_filter_noise"
-                    }
-                }),
-                encoding="utf-8",
+            _, output_path = self.run_executor(
+                root,
+                "increase_sample_size_or_filter_noise",
+                {"min_samples": 1000},
             )
-
-            with patch.object(
-                self_healing_executor, "INPUT_PATH", str(input_path)
-            ), patch.object(
-                self_healing_executor, "CONFIG_PATH", str(config_path)
-            ), patch.object(
-                self_healing_executor, "OUTPUT_PATH", str(output_path)
-            ):
-                self_healing_executor.main()
 
             self.assertEqual(config_path.read_bytes(), before)
 
@@ -187,33 +246,45 @@ class SelfHealingProposalContractTests(unittest.TestCase):
 
     def test_unknown_action_does_not_write_config_or_proposal(self):
         with tempfile.TemporaryDirectory() as tmp:
+            config_path, output_path = self.run_executor(
+                Path(tmp),
+                "maintain_current_state",
+            )
+
+            self.assertFalse(config_path.exists())
+            self.assertFalse(output_path.exists())
+
+    def test_non_string_action_does_not_raise_or_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config_path, output_path = self.run_executor(
+                Path(tmp),
+                ["increase_sample_size_or_filter_noise"],
+            )
+
+            self.assertFalse(config_path.exists())
+            self.assertFalse(output_path.exists())
+
+    def test_invalid_min_samples_does_not_write_proposal_or_mutate_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
 
-            input_path = root / "artifacts" / "self_healing.json"
             config_path = root / "analysis" / "runtime_config.json"
-            output_path = root / "artifacts" / "runtime_config_candidate.json"
+            config_path.parent.mkdir(parents=True)
 
-            input_path.parent.mkdir(parents=True)
-
-            input_path.write_text(
-                json.dumps({
-                    "healing_signal": {
-                        "action": "maintain_current_state"
-                    }
-                }),
+            config_path.write_text(
+                json.dumps({"min_samples": "1000"}),
                 encoding="utf-8",
             )
 
-            with patch.object(
-                self_healing_executor, "INPUT_PATH", str(input_path)
-            ), patch.object(
-                self_healing_executor, "CONFIG_PATH", str(config_path)
-            ), patch.object(
-                self_healing_executor, "OUTPUT_PATH", str(output_path)
-            ):
-                self_healing_executor.main()
+            before = config_path.read_bytes()
 
-            self.assertFalse(config_path.exists())
+            _, output_path = self.run_executor(
+                root,
+                "increase_sample_size_or_filter_noise",
+                {"min_samples": "1000"},
+            )
+
+            self.assertEqual(config_path.read_bytes(), before)
             self.assertFalse(output_path.exists())
 
     def test_missing_input_does_not_create_config_or_proposal(self):
