@@ -1,7 +1,7 @@
 {
   "schema": "HCM_PAGES_GET_ONLY_EXACT_PARITY_TRIGGER_V3",
-  "request_id": "2026-12-20-main-pages-guarded-runtime-parity-recheck-719cf361",
-  "purpose": "Trigger guarded deployed Pages Chromium runtime assurance and exact static byte parity against the exact Main source commit captured by the workflows. All API routes are blocked before network dispatch.",
+  "request_id": "2026-12-21-main-pages-exact-project-allowlist-no-redirect-8e463ac",
+  "purpose": "Re-run guarded deployed Pages Chromium runtime assurance and exact static byte parity against the exact pinned Main source commit.",
   "review_branch": "review/type1-v4-remediation",
   "deployment_source": "main",
   "deployment_directory": "/(root)",
@@ -11,8 +11,12 @@
     "HEAD"
   ],
   "static_parity_method": "GET",
+  "browser_allowed_project_prefix": "/maximal-one/",
+  "browser_allowlist_source": "git ls-tree -r --name-only of the exact pinned Main commit",
+  "browser_path_policy": "Only tracked Main files are allowed. Directory URLs resolve only to tracked index.html files.",
   "redirects_followed": false,
-  "browser_redirect_policy": "Same-host HTTPS final URL required; external and non-HTTPS requests are blocked.",
+  "browser_redirect_policy": "Any request with redirected_from is aborted before network dispatch. Final navigation URL must exactly match the requested URL.",
+  "browser_disallow_query_strings": true,
   "browser_javascript_execution": true,
   "interactive_controls_authorized": false,
   "api_endpoint_invocation_authorized": false,
