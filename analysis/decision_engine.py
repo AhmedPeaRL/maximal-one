@@ -28,11 +28,12 @@ def save_json(path, data):
 
 
 def is_finite_number(value):
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(float(value))
-    )
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 def load_pressure():
@@ -51,16 +52,14 @@ def load_pressure():
         return {"status": "unknown", "score": None, "valid": False}
 
     status = evaluation.get("status")
-    score_map = {"stable": 0, "warning": 1, "critical": 2}
+    if not isinstance(status, str):
+        return {"status": "invalid", "score": None, "valid": False}
 
+    score_map = {"stable": 0, "warning": 1, "critical": 2}
     if status not in score_map:
         return {"status": "unknown", "score": None, "valid": False}
 
-    return {
-        "status": status,
-        "score": score_map[status],
-        "valid": True,
-    }
+    return {"status": status, "score": score_map[status], "valid": True}
 
 
 def compute_signal(report):
@@ -73,20 +72,19 @@ def compute_signal(report):
 
     alpha = profile.get("estimated_alpha")
     std = profile.get("bootstrap_std")
-
     if (
         not is_finite_number(alpha)
         or not is_finite_number(std)
         or float(std) <= 0
     ):
-        return {
-            "valid": False,
-            "reason": "invalid_alpha_or_uncertainty",
-        }
+        return {"valid": False, "reason": "invalid_alpha_or_uncertainty"}
 
     alpha = float(alpha)
     std = float(std)
     z_score = abs(alpha - 1.0) / (std + 1e-9)
+
+    if not is_finite_number(z_score):
+        return {"valid": False, "reason": "invalid_derived_score"}
 
     return {
         "valid": True,
@@ -121,7 +119,6 @@ def detect_persistence(z_score, history):
         return False
 
     recent = history[-5:]
-
     return all(
         isinstance(item, dict)
         and is_finite_number(item.get("z"))
@@ -131,7 +128,7 @@ def detect_persistence(z_score, history):
 
 
 def build_decision(signal, pressure):
-    if not isinstance(signal, dict) or not signal.get("valid"):
+    if not isinstance(signal, dict) or signal.get("valid") is not True:
         return "INSUFFICIENT_SIGNAL", "HOLD", None
 
     z_score = signal.get("z_score")
@@ -140,7 +137,7 @@ def build_decision(signal, pressure):
 
     score = diagnostic_score(z_score)
 
-    if not isinstance(pressure, dict) or not pressure.get("valid"):
+    if not isinstance(pressure, dict) or pressure.get("valid") is not True:
         return "INSUFFICIENT_PRESSURE_EVIDENCE", "HOLD", score
 
     if not is_finite_number(pressure.get("score")):
@@ -165,25 +162,24 @@ def build_decision(signal, pressure):
 
 def enforce_decision(decision, signals):
     rules = CONTRACT.get("binding_rules", {})
+    if not isinstance(rules, dict):
+        return "rejected"
+
     signals = signals if isinstance(signals, dict) else {}
 
-    if (
-        rules.get("reproducibility_required")
-        and not signals.get("reproducible")
-    ):
-        return "rejected"
+    required = (
+        ("reproducibility_required", "reproducible"),
+        ("falsifiability_required", "falsifiable"),
+        ("external_anchor_required", "externally_anchored"),
+        ("anti_triviality_required", "non_trivial"),
+    )
 
-    if (
-        rules.get("falsifiability_required")
-        and not signals.get("falsifiable")
-    ):
-        return "rejected"
-
-    if (
-        rules.get("external_anchor_required")
-        and not signals.get("externally_anchored")
-    ):
-        return "unstable"
+    for rule_key, signal_key in required:
+        if (
+            rules.get(rule_key) is True
+            and signals.get(signal_key) is not True
+        ):
+            return "rejected"
 
     return decision
 
@@ -202,22 +198,31 @@ def main():
     signal = compute_signal(report)
     pressure = load_pressure()
 
-    label, _candidate_action, score = build_decision(
+    candidate_label, _candidate_action, score = build_decision(
         signal,
         pressure,
     )
 
-    enforcement = enforce_decision(
-        label,
-        {
-            "reproducible": False,
-            "falsifiable": False,
-            "externally_anchored": False,
-        },
+    # This local engine has no independent authorization evidence.
+    # It must never promote a candidate to an authorized decision.
+    evidence = {
+        "reproducible": False,
+        "falsifiable": False,
+        "externally_anchored": False,
+        "non_trivial": False,
+    }
+
+    enforcement = enforce_decision(candidate_label, evidence)
+
+    decision_status = (
+        "REJECTED"
+        if enforcement == "rejected"
+        else "HOLD"
     )
 
     decision = {
-        "decision": label,
+        "decision": decision_status,
+        "candidate_label": candidate_label,
         "action": "HOLD",
         "decision_authorized": False,
         "execution_disabled": True,
@@ -225,6 +230,7 @@ def main():
         "claim_support": False,
         "promotion_authority": False,
         "contract_enforcement": enforcement,
+        "authorization_evidence": evidence,
         "pressure": pressure,
         "signal": signal,
         "diagnostic_score": (
@@ -234,14 +240,12 @@ def main():
         "confidence_status": "NOT_CALIBRATED",
     }
 
-    if signal.get("valid"):
+    if signal.get("valid") is True:
         update_history({"z": signal["z_score"]})
 
     save_json(OUTPUT_PATH, decision)
 
-    print(
-        "Decision recorded as diagnostic-only; action remains HOLD."
-    )
+    print("Decision recorded as diagnostic-only; action remains HOLD.")
 
 
 if __name__ == "__main__":
