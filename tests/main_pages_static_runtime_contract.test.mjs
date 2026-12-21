@@ -92,14 +92,8 @@ test("Documentation dashboard uses only local descriptive data", async () => {
 
   assert.match(js, /DESCRIPTIVE ONLY/);
   assert.match(js, /NOT AVAILABLE/);
-  assert.match(
-    js,
-    /raw-history\.json/
-  );
-  assert.match(
-    js,
-    /statistical-state\.json/
-  );
+  assert.match(js, /raw-history\.json/);
+  assert.match(js, /statistical-state\.json/);
 });
 
 test("Simulation archive remains explicitly non-executable", async () => {
@@ -109,4 +103,29 @@ test("Simulation archive remains explicitly non-executable", async () => {
   assert.doesNotMatch(html, /cdn\.jsdelivr\.net/i);
   assert.doesNotMatch(html, /\bonclick\s*=/i);
   assert.match(html, /SIMULATION_NOT_EXECUTABLE/);
+});
+
+test("Static runtime workflow watches every public route input", async () => {
+  const workflow = await read(
+    "../.github/workflows/main-pages-static-runtime-contract.yml"
+  );
+
+  const requiredPatterns = [
+    '"index.html"',
+    '"scientific/**"',
+    '"public/**"',
+    '"orientation/**"',
+    '"docs/index.html"',
+    '"docs/dashboard.js"',
+    '"core-scientific/simulation/**"',
+    '"tests/main_pages_static_runtime_contract.test.mjs"',
+    '".github/workflows/main-pages-static-runtime-contract.yml"'
+  ];
+
+  for (const pattern of requiredPatterns) {
+    assert.ok(
+      workflow.includes(`- ${pattern}`),
+      `Workflow path filter is missing: ${pattern}`
+    );
+  }
 });
