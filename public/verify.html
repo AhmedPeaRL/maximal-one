@@ -1,83 +1,69 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>MAXIMAL-ONE VERIFIER</title>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAXIMAL-ONE — Verification Status</title>
   <style>
     body {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 20px;
+      font-family: system-ui, sans-serif;
+      line-height: 1.65;
       background: #0b0b0b;
-      color: #e0e0e0;
-      font-family: monospace;
-      padding: 40px;
+      color: #e6e6e6;
     }
-
-    button {
-      margin-top: 20px;
-      padding: 10px 20px;
-      background: transparent;
-      border: 1px solid #444;
-      color: #e0e0e0;
-      cursor: pointer;
-    }
-
-    pre {
-      margin-top: 20px;
+    section {
+      padding: 20px;
+      margin: 18px 0;
+      border: 1px solid #383838;
+      border-radius: 8px;
       background: #111;
-      padding: 15px;
-      overflow-x: auto;
     }
+    .status {
+      color: #f0c674;
+      font-weight: 700;
+    }
+    code { overflow-wrap: anywhere; }
+    a { color: #a8c7fa; }
   </style>
 </head>
-
 <body>
+<main>
+  <h1>MAXIMAL-ONE — Verification Status</h1>
 
-<h1>MAXIMAL-ONE • INDEPENDENT VERIFIER</h1>
+  <section>
+    <p class="status">VERIFICATION_NOT_AVAILABLE</p>
+    <p>
+      The required canonical report and matching hash
+      are not present in the inspected Main snapshot.
+    </p>
+  </section>
 
-<div>
-This page verifies the system WITHOUT trusting it.
-</div>
+  <section>
+    <h2>Missing inputs</h2>
+    <ul>
+      <li><code>artifacts/canonical_report.json</code></li>
+      <li><code>artifacts/report.hash</code></li>
+    </ul>
+    <p>
+      No cryptographic comparison was performed.
+      No verification result is claimed.
+    </p>
+  </section>
 
-<button id="verify">Run Verification</button>
+  <section>
+    <h2>Scientific boundary</h2>
+    <p>
+      Repository integrity checks do not establish
+      consciousness measurement, physical causation,
+      or independent replication.
+    </p>
+  </section>
 
-<pre id="output">Waiting...</pre>
-
-<script>
-async function verify() {
-  const out = document.getElementById("output");
-  out.innerText = "Running...\n";
-
-  try {
-    const report = await fetch('../artifacts/canonical_report.json');
-    const reportData = await report.json();
-
-    const hashFile = await fetch('../artifacts/report.hash');
-    const expectedHash = (await hashFile.text()).trim();
-
-    const encoder = new TextEncoder();
-    const data = encoder.encode(JSON.stringify(reportData));
-
-    const digest = await crypto.subtle.digest('SHA-256', data);
-    const actualHash = Array.from(new Uint8Array(digest))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-
-    const valid = actualHash === expectedHash;
-
-    out.innerText =
-      "HASH MATCH: " + valid + "\n\n" +
-      "EXPECTED: " + expectedHash + "\n" +
-      "ACTUAL:   " + actualHash + "\n\n" +
-      "ALPHA: " + reportData.spectral_profile.estimated_alpha + "\n" +
-      "SIGMA: " + reportData.spectral_profile.bootstrap_std + "\n";
-
-  } catch (e) {
-    out.innerText = "ERROR:\n" + e.message;
-  }
-}
-
-document.getElementById("verify").onclick = verify;
-</script>
-
+  <p><a href="../">Project home</a></p>
+  <p><a href="../scientific/">Scientific status</a></p>
+</main>
 </body>
 </html>
