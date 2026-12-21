@@ -3,34 +3,94 @@ import os
 
 INPUT_PATH = "artifacts/self_healing.json"
 CONFIG_PATH = "analysis/runtime_config.json"
+OUTPUT_PATH = "artifacts/runtime_config_candidate.json"
+
+ALLOWED_ACTIONS = {
+    "increase_sample_size_or_filter_noise",
+    "re-evaluate spectral window or scaling",
+}
+
+
+def load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
 
 def main():
-    if not os.path.exists(INPUT_PATH):
-        print("No healing signal")
+    if not os.path.isfile(INPUT_PATH):
+        print("No healing signal; runtime config unchanged.")
         return
 
-    with open(INPUT_PATH) as f:
-        data = json.load(f)
+    try:
+        data = load_json(INPUT_PATH)
+    except (OSError, ValueError, TypeError) as exc:
+        raise SystemExit(
+            "Invalid healing input; runtime config unchanged."
+        ) from exc
 
-    action = data.get("healing_signal", {}).get("action")
+    if not isinstance(data, dict):
+        print("Invalid healing payload; runtime config unchanged.")
+        return
 
-    config = {}
+    healing_signal = data.get("healing_signal")
 
-    if os.path.exists(CONFIG_PATH):
-        with open(CONFIG_PATH) as f:
-            config = json.load(f)
+    if not isinstance(healing_signal, dict):
+        print("No valid healing signal; runtime config unchanged.")
+        return
+
+    action = healing_signal.get("action")
+
+    if action not in ALLOWED_ACTIONS:
+        print("No recognized proposal; runtime config unchanged.")
+        return
+
+    config_exists = os.path.isfile(CONFIG_PATH)
+
+    if config_exists:
+        try:
+            config = load_json(CONFIG_PATH)
+        except (OSError, ValueError, TypeError) as exc:
+            raise SystemExit(
+                "Invalid runtime config; no proposal written."
+            ) from exc
+
+        if not isinstance(config, dict):
+            raise SystemExit(
+                "Runtime config must be a JSON object; no proposal written."
+            )
+    else:
+        config = {}
+
+    candidate = dict(config)
 
     if action == "increase_sample_size_or_filter_noise":
-        config["noise_filter"] = True
-        config["min_samples"] = config.get("min_samples", 1000) + 500
+        candidate["noise_filter"] = True
+        candidate["min_samples"] = (
+            candidate.get("min_samples", 1000) + 500
+        )
 
     elif action == "re-evaluate spectral window or scaling":
-        config["spectral_window"] = "adaptive"
+        candidate["spectral_window"] = "adaptive"
 
-    with open(CONFIG_PATH, "w") as f:
-        json.dump(config, f, indent=2)
+    output = {
+        "schema": "SELF_HEALING_PROPOSAL_V1",
+        "status": "PROPOSAL_ONLY",
+        "applied": False,
+        "execution_disabled": True,
+        "source_action": action,
+        "base_config_present": config_exists,
+        "candidate_config": candidate,
+    }
 
-    print("Healing executed:", action)
+    parent = os.path.dirname(OUTPUT_PATH)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+        json.dump(output, f, indent=2)
+
+    print("Proposal written; runtime config was not modified.")
+
 
 if __name__ == "__main__":
     main()
