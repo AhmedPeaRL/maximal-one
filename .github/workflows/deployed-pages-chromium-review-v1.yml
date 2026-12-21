@@ -38,14 +38,24 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
 
-      - name: Pin current Main source commit
+      - name: Pin exact Main commit and build tracked-path allowlist
         shell: bash
         run: |
           set -euo pipefail
+
           git fetch --no-tags --depth=1 origin main
           MAIN_SHA="$(git rev-parse FETCH_HEAD)"
+
           [[ "$MAIN_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+          TRACKED_PATHS="$RUNNER_TEMP/main-tracked-paths.txt"
+
+          git ls-tree -r --name-only "$MAIN_SHA" > "$TRACKED_PATHS"
+
+          test -s "$TRACKED_PATHS"
+
           echo "EXPECTED_MAIN_SHA=$MAIN_SHA" >> "$GITHUB_ENV"
+          echo "MAIN_TRACKED_PATHS_FILE=$TRACKED_PATHS" >> "$GITHUB_ENV"
 
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
@@ -64,6 +74,7 @@ jobs:
         env:
           EXPECTED_REVIEW_SHA: ${{ github.sha }}
           EXPECTED_MAIN_SHA: ${{ env.EXPECTED_MAIN_SHA }}
+          MAIN_TRACKED_PATHS_FILE: ${{ env.MAIN_TRACKED_PATHS_FILE }}
           BASE_URL: https://ahmedpearl.github.io/maximal-one/
         run: |
           set -euo pipefail
@@ -76,7 +87,8 @@ jobs:
           import sys
           from datetime import datetime, timezone
           from pathlib import Path
-          from urllib.parse import urlparse
+          import re
+          from urllib.parse import unquote, urlparse
 
           from playwright.sync_api import sync_playwright
 
@@ -91,6 +103,31 @@ jobs:
               "docs/",
               "core-scientific/simulation/",
           ]
+
+          PROJECT_PREFIX = "/maximal-one/"
+
+          with open(
+              os.environ["MAIN_TRACKED_PATHS_FILE"],
+              encoding="utf-8",
+          ) as tracked_file:
+              tracked_main_paths = {
+                  line.strip()
+                  for line in tracked_file
+                  if line.strip()
+              }
+
+          ALLOWED_PATHS = {PROJECT_PREFIX}
+
+          for relative_path in tracked_main_paths:
+              ALLOWED_PATHS.add(
+                  PROJECT_PREFIX + relative_path
+              )
+
+              if relative_path.endswith("/index.html"):
+                  ALLOWED_PATHS.add(
+                      PROJECT_PREFIX
+                      + relative_path[:-len("index.html")]
+                  )
 
           report = {
               "schema": "HCM_DEPLOYED_CHROMIUM_READ_ONLY_GUARD_V2",
@@ -111,6 +148,12 @@ jobs:
               "console_errors": [],
               "page_errors": [],
               "controls_clicked": 0,
+              "allowed_project_prefix": PROJECT_PREFIX,
+              "main_tracked_path_count": len(tracked_main_paths),
+              "redirects_followed": 0,
+              "redirect_attempts_blocked": 0,
+              "paths_outside_allowlist_blocked": 0,
+              "query_requests_blocked": 0,
               "browser_interaction_performed": False,
               "mutating_requests_sent": 0,
               "external_requests_sent": 0,
@@ -141,19 +184,59 @@ jobs:
                       parsed = urlparse(request.url)
                       method = request.method.upper()
 
+                      decoded_path = unquote(parsed.path)
+
+                      redirected_from = request.redirected_from
+
+                      is_redirect_followup = (
+                          redirected_from is not None
+                      )
+
                       is_allowed_origin = (
                           parsed.scheme == "https"
-                          and parsed.hostname == ALLOWED_HOST
+                          and parsed.netloc == ALLOWED_HOST
                       )
 
                       is_api_route = (
-                          parsed.path == "/api"
-                          or parsed.path.startswith("/api/")
+                          decoded_path == "/api"
+                          or decoded_path.startswith("/api/")
+                          or decoded_path == PROJECT_PREFIX + "api"
+                          or decoded_path.startswith(
+                              PROJECT_PREFIX + "api/"
+                          )
+                      )
+
+                      encoded_separator = (
+                          re.search(
+                              r"%(?:2f|5c)",
+                              parsed.path,
+                              re.IGNORECASE,
+                          )
+                          is not None
+                      )
+
+                      has_traversal = any(
+                          segment in {".", ".."}
+                          for segment in decoded_path.split("/")
+                      )
+
+                      safe_project_path = (
+                          decoded_path.startswith(PROJECT_PREFIX)
+                          and "\\" not in decoded_path
+                          and not encoded_separator
+                          and not has_traversal
+                      )
+
+                      tracked_main_path = (
+                          decoded_path in ALLOWED_PATHS
                       )
 
                       reason = None
 
-                      if not is_allowed_origin:
+                      if is_redirect_followup:
+                          reason = "REDIRECT_CHAIN_BLOCKED"
+
+                      elif not is_allowed_origin:
                           reason = "EXTERNAL_OR_NON_HTTPS_REQUEST"
 
                       elif is_api_route:
@@ -162,23 +245,51 @@ jobs:
                       elif method not in {"GET", "HEAD"}:
                           reason = "NON_GET_METHOD"
 
-                      if reason is not None:
-                          blocked_signatures.add(
-                              (method, request.url)
-                          )
+                      elif parsed.query:
+                          reason = "QUERY_STRING_NOT_ALLOWED"
 
+                      elif not safe_project_path:
+                          reason = "PATH_OUTSIDE_PROJECT_PREFIX"
+
+                      elif not tracked_main_path:
+                          reason = "PATH_NOT_IN_EXACT_MAIN_ALLOWLIST"
+
+                      if reason is not None:
                           item = {
                               "url": request.url,
                               "method": method,
                               "reason": reason,
+                              "redirected_from_url": (
+                                  redirected_from.url
+                                  if redirected_from is not None
+                                  else None
+                              ),
                           }
 
+                          blocked_signatures.add(
+                              (method, request.url)
+                          )
+
                           report["blocked_requests"].append(item)
+
+                          if reason == "REDIRECT_CHAIN_BLOCKED":
+                              report["redirect_attempts_blocked"] += 1
+
+                          if reason in {
+                              "PATH_OUTSIDE_PROJECT_PREFIX",
+                              "PATH_NOT_IN_EXACT_MAIN_ALLOWLIST",
+                          }:
+                              report[
+                                  "paths_outside_allowlist_blocked"
+                              ] += 1
+
+                          if reason == "QUERY_STRING_NOT_ALLOWED":
+                              report["query_requests_blocked"] += 1
 
                           if method not in {"GET", "HEAD"}:
                               report["mutating_requests_blocked"] += 1
 
-                          if is_allowed_origin and is_api_route:
+                          if is_api_route:
                               report["api_requests_blocked"] += 1
                               report["api_attempts_blocked"].append(item)
 
@@ -196,6 +307,7 @@ jobs:
                       report["requests_allowed"].append({
                           "url": request.url,
                           "method": method,
+                          "project_path": decoded_path,
                       })
 
                       request_route.continue_()
@@ -308,6 +420,7 @@ jobs:
               item["status"] == 200
               and "text/html" in (item["content_type"] or "")
               and item["navigation_error"] is None
+              and item["final_url"] == item["url"]
               and urlparse(item["final_url"] or "").scheme == "https"
               and urlparse(item["final_url"] or "").hostname == ALLOWED_HOST
               for item in report["routes"]
@@ -348,6 +461,9 @@ jobs:
           report["limitations"] = [
               "This test visits the currently deployed Main Pages site.",
               "Only HTTPS GET and HEAD requests to ahmedpearl.github.io are allowed through.",
+              "Only tracked static files from the exact pinned Main commit under /maximal-one/ are allowed.",
+              "Redirect follow-up requests are aborted before network dispatch.",
+              "Query-string requests are blocked.",
               "All non-GET/HEAD requests are aborted before network dispatch.",
               "All external or non-HTTPS requests are aborted before network dispatch.",
               "All /api routes, including GET and HEAD, are blocked before network dispatch.",
