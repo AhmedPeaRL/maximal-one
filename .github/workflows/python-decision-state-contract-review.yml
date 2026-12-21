@@ -1,0 +1,60 @@
+name: Python Decision State Contract (Review Only)
+
+on:
+  push:
+    branches:
+      - review/type1-v4-remediation
+    paths:
+      - "analysis/decision_engine.py"
+      - "analysis/self_healing_executor.py"
+      - "tests/test_python_decision_state_mutation_contract.py"
+      - ".github/workflows/python-decision-state-contract-review.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-decision-state-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.15"
+
+      - name: Verify exact branch and commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = \
+            "refs/heads/review/type1-v4-remediation"
+          echo "Verified exact commit: $GITHUB_SHA"
+
+      - name: Run Python decision and state contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          python -m unittest discover \
+            -s tests \
+            -p 'test_python_decision_state_mutation_contract.py' \
+            -v 2>&1 | tee artifacts/python_decision_state_contract.log
+
+      - name: Upload exact-commit test log
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: python-decision-state-contract-${{ github.sha }}
+          path: artifacts/python_decision_state_contract.log
+          if-no-files-found: error
+          retention-days: 90
