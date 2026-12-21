@@ -111,3 +111,65 @@ test("retired API handlers perform no external fetch", async () => {
     );
   }
 });
+
+test(
+  "deployed Pages GET smoke test refuses redirects",
+  async () => {
+    const source = await read(
+      "../scripts/pages_get_only_smoke.py"
+    );
+
+    assert.match(
+      source,
+      /class NoRedirect\(HTTPRedirectHandler\)/
+    );
+
+    assert.match(
+      source,
+      /def redirect_request\(/
+    );
+
+    assert.match(
+      source,
+      /build_opener\(NoRedirect\)/
+    );
+
+    assert.match(
+      source,
+      /response\.geturl\(\)/
+    );
+
+    assert.match(
+      source,
+      /final_url != url/
+    );
+
+    assert.match(
+      source,
+      /redirect_attempts_blocked/
+    );
+
+    assert.doesNotMatch(
+      source,
+      /\burlopen\s*\(/,
+      "Redirect-following urlopen must not be used"
+    );
+  }
+);
+
+test(
+  "root Orientation link remains project-relative",
+  async () => {
+    const html = await read("../index.html");
+
+    assert.match(
+      html,
+      /href=["']\.\/orientation\/["']/
+    );
+
+    assert.doesNotMatch(
+      html,
+      /href=["']\/orientation\/["']/
+    );
+  }
+);
