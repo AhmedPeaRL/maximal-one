@@ -1,0 +1,44 @@
+name: Main Orientation Link Contract (Review Only)
+
+on:
+  push:
+    branches:
+      - review/main-orientation-link-9749de9
+    paths:
+      - "index.html"
+      - "tests/main_orientation_link_contract.test.mjs"
+      - ".github/workflows/main-orientation-link-review.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  orientation-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Verify exact commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = \
+            "refs/heads/review/main-orientation-link-9749de9"
+
+      - name: Run Orientation link contract
+        run: |
+          set -euo pipefail
+          node --test tests/main_orientation_link_contract.test.mjs
