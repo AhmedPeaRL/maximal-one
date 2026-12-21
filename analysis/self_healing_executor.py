@@ -33,14 +33,12 @@ def main():
         return
 
     healing_signal = data.get("healing_signal")
-
     if not isinstance(healing_signal, dict):
         print("No valid healing signal; runtime config unchanged.")
         return
 
     action = healing_signal.get("action")
-
-    if action not in ALLOWED_ACTIONS:
+    if not isinstance(action, str) or action not in ALLOWED_ACTIONS:
         print("No recognized proposal; runtime config unchanged.")
         return
 
@@ -55,19 +53,26 @@ def main():
             ) from exc
 
         if not isinstance(config, dict):
-            raise SystemExit(
-                "Runtime config must be a JSON object; no proposal written."
-            )
+            print("Runtime config must be a JSON object; no proposal written.")
+            return
     else:
         config = {}
 
     candidate = dict(config)
 
     if action == "increase_sample_size_or_filter_noise":
+        min_samples = candidate.get("min_samples", 1000)
+
+        if (
+            not isinstance(min_samples, int)
+            or isinstance(min_samples, bool)
+            or min_samples < 1
+        ):
+            print("Invalid min_samples; no proposal written.")
+            return
+
         candidate["noise_filter"] = True
-        candidate["min_samples"] = (
-            candidate.get("min_samples", 1000) + 500
-        )
+        candidate["min_samples"] = min_samples + 500
 
     elif action == "re-evaluate spectral window or scaling":
         candidate["spectral_window"] = "adaptive"
