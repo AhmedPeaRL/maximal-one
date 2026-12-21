@@ -6,8 +6,12 @@ on:
       - review/main-pages-static-readonly-9749de9
     paths:
       - "index.html"
+      - "scientific/**"
+      - "public/**"
+      - "orientation/**"
+      - "docs/index.html"
       - "docs/dashboard.js"
-      - "core-scientific/simulation/index.html"
+      - "core-scientific/simulation/**"
       - "tests/main_pages_static_runtime_contract.test.mjs"
       - ".github/workflows/main-pages-static-runtime-contract.yml"
 
