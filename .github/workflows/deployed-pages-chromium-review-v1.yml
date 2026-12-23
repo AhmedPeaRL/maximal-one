@@ -164,6 +164,11 @@ jobs:
               "api_requests_blocked": 0,
               "api_attempts_blocked": [],
               "api_mutating_attempts_blocked": [],
+              "synthetic_negative_probes": [],
+              "synthetic_probe_attempts_blocked": [],
+              "synthetic_probe_assertions_passed": False,
+              "synthetic_probe_requests_sent": 0,
+              "non_probe_blocked_requests": [],
               "status": "NOT_RUN",
           }
 
@@ -231,6 +236,16 @@ jobs:
                           decoded_path in ALLOWED_PATHS
                       )
 
+                      synthetic_probe_id = None
+
+                      if "__hcm_synthetic_guard_probe__" in decoded_path:
+                          if is_api_route and method == "GET":
+                              synthetic_probe_id = "api_get"
+                          elif method == "POST":
+                              synthetic_probe_id = "same_origin_post"
+                          elif not is_allowed_origin and method == "GET":
+                              synthetic_probe_id = "foreign_origin_get"
+
                       reason = None
 
                       if is_redirect_followup:
@@ -259,6 +274,7 @@ jobs:
                               "url": request.url,
                               "method": method,
                               "reason": reason,
+                              "synthetic_probe_id": synthetic_probe_id,
                               "redirected_from_url": (
                                   redirected_from.url
                                   if redirected_from is not None
@@ -271,6 +287,9 @@ jobs:
                           )
 
                           report["blocked_requests"].append(item)
+
+                          if synthetic_probe_id is not None:
+                              report["synthetic_probe_attempts_blocked"].append(item)
 
                           if reason == "REDIRECT_CHAIN_BLOCKED":
                               report["redirect_attempts_blocked"] += 1
@@ -382,6 +401,141 @@ jobs:
                   report["routes"].append(navigation)
                   page.close()
 
+              # Exercise the same deployed pre-network guard.
+              probe_page = browser.new_page()
+              probe_page.route("**/*", guard)
+
+              probe_page.on("request", lambda request: report[
+                  "requests_observed"
+              ].append({
+                  "url": request.url,
+                  "method": request.method,
+                  "resource_type": request.resource_type,
+              }))
+
+              def on_probe_failed(request):
+                  signature = (request.method.upper(), request.url)
+
+                  if signature in blocked_signatures:
+                      return
+
+                  report["failed_requests"].append({
+                      "url": request.url,
+                      "method": request.method,
+                      "failure": request.failure,
+                  })
+
+              probe_page.on("requestfailed", on_probe_failed)
+
+              probe_page.on("response", lambda response: report[
+                  "responses"
+              ].append({
+                  "url": response.url,
+                  "status": response.status,
+                  "content_type": response.headers.get("content-type", ""),
+              }))
+
+              probe_page.on("console", lambda message: report[
+                  "console_errors"
+              ].append(message.text) if message.type == "error" else None)
+
+              probe_page.on("pageerror", lambda error: report[
+                  "page_errors"
+              ].append(str(error)))
+
+              probe_response = probe_page.goto(
+                  BASE + "orientation/",
+                  wait_until="domcontentloaded",
+                  timeout=30000,
+              )
+
+              if probe_response is None or probe_response.status != 200:
+                  raise RuntimeError("Synthetic guard probe page did not load")
+
+              probe_results = probe_page.evaluate(
+                  """async (base) => {
+                      const probes = [
+                          {
+                              id: "api_get",
+                              url: base + "api/__hcm_synthetic_guard_probe__/read",
+                              method: "GET"
+                          },
+                          {
+                              id: "same_origin_post",
+                              url: base + "__hcm_synthetic_guard_probe__/write",
+                              method: "POST",
+                              body: "synthetic-only"
+                          },
+                          {
+                              id: "foreign_origin_get",
+                              url: "https://127.0.0.1:1/__hcm_synthetic_guard_probe__/foreign",
+                              method: "GET"
+                          }
+                      ];
+
+                      return Promise.all(probes.map(async probe => {
+                          try {
+                              const response = await fetch(probe.url, {
+                                  method: probe.method,
+                                  ...(probe.body ? { body: probe.body } : {})
+                              });
+
+                              return {
+                                  id: probe.id,
+                                  outcome: "RESOLVED",
+                                  http_status: response.status
+                              };
+                          } catch (error) {
+                              return {
+                                  id: probe.id,
+                                  outcome: "REJECTED",
+                                  error_name: error?.name ?? "Error"
+                              };
+                          }
+                      }));
+                  }""",
+                  BASE,
+              )
+
+              report["synthetic_negative_probes"] = probe_results
+              probe_page.close()
+
+              expected_probe_reasons = {
+                  "api_get": "API_ROUTE_BLOCKED_BY_POLICY",
+                  "same_origin_post": "NON_GET_METHOD",
+                  "foreign_origin_get": "EXTERNAL_OR_NON_HTTPS_REQUEST",
+              }
+
+              blocked_by_probe = {
+                  item["synthetic_probe_id"]: item
+                  for item in report["synthetic_probe_attempts_blocked"]
+              }
+
+              outcomes = {
+                  item["id"]: item["outcome"]
+                  for item in probe_results
+              }
+
+              report["synthetic_probe_requests_sent"] = sum(
+                  "__hcm_synthetic_guard_probe__" in item["url"]
+                  for item in report["requests_allowed"]
+              )
+
+              report["synthetic_probe_assertions_passed"] = (
+                  outcomes == {
+                      "api_get": "REJECTED",
+                      "same_origin_post": "REJECTED",
+                      "foreign_origin_get": "REJECTED",
+                  }
+                  and len(report["synthetic_probe_attempts_blocked"]) == 3
+                  and set(blocked_by_probe) == set(expected_probe_reasons)
+                  and all(
+                      blocked_by_probe[key]["reason"] == expected
+                      for key, expected in expected_probe_reasons.items()
+                  )
+                  and report["synthetic_probe_requests_sent"] == 0
+              )
+
               browser.close()
 
           report["bad_responses"] = [
@@ -436,7 +590,15 @@ jobs:
           mutation_boundary_ok = report["mutating_requests_sent"] == 0
           external_boundary_ok = report["external_requests_sent"] == 0
           api_boundary_ok = report["api_requests_sent"] == 0
-          no_blocked_attempts = not report["blocked_requests"]
+          report["non_probe_blocked_requests"] = [
+              item
+              for item in report["blocked_requests"]
+              if item.get("synthetic_probe_id") is None
+          ]
+
+          no_other_blocked_attempts = (
+              not report["non_probe_blocked_requests"]
+          )
 
           report["route_availability"] = (
               "PASS" if routes_ok else "REVIEW_REQUIRED"
@@ -453,10 +615,18 @@ jobs:
           report["api_boundary_status"] = (
               "PASS" if api_boundary_ok else "REVIEW_REQUIRED"
           )
-          report["blocked_attempt_disposition"] = (
-              "NONE_OBSERVED" if no_blocked_attempts
-              else "BLOCKED_BEFORE_NETWORK_REQUIRES_REVIEW"
-          )
+          if not report["synthetic_probe_assertions_passed"]:
+              report["blocked_attempt_disposition"] = (
+                  "SYNTHETIC_NEGATIVE_PROBES_NOT_CONFIRMED"
+              )
+          elif report["non_probe_blocked_requests"]:
+              report["blocked_attempt_disposition"] = (
+                  "SYNTHETIC_PROBES_BLOCKED; OTHER_RESOURCE_BLOCKS_REMAIN"
+              )
+          else:
+              report["blocked_attempt_disposition"] = (
+                  "SYNTHETIC_PROBES_BLOCKED; NO_OTHER_BLOCKED_REQUESTS"
+              )
 
           report["limitations"] = [
               "This test visits the currently deployed Main Pages site.",
@@ -467,7 +637,9 @@ jobs:
               "All non-GET/HEAD requests are aborted before network dispatch.",
               "All external or non-HTTPS requests are aborted before network dispatch.",
               "All /api routes, including GET and HEAD, are blocked before network dispatch.",
-              "No interactive controls are clicked and no input is submitted.",
+              "Three synthetic negative probes were attempted: same-origin API GET, same-origin POST to a nonexistent static path, and foreign-origin HTTPS GET to loopback port 1.",
+              "The API and POST paths are fake static paths; the foreign-origin probe targets loopback. The pre-network guard must abort all three; no backend or production endpoint is invoked.",
+              "No UI controls are clicked and no user-provided input is submitted.",
               "A blocked request is an observed attempt, not a sent request.",
               "This is bounded browser/runtime evidence, not scientific evidence.",
           ]
@@ -476,7 +648,8 @@ jobs:
               "PASS"
               if routes_ok and runtime_ok and mutation_boundary_ok
               and external_boundary_ok and api_boundary_ok
-              and no_blocked_attempts
+              and report["synthetic_probe_assertions_passed"]
+              and no_other_blocked_attempts
               else "REVIEW_REQUIRED"
           )
 
