@@ -171,11 +171,15 @@ jobs:
           ]
 
           required_markers = {
-              "": "Scientific status: UNDER INVESTIGATION",
-              "public/one-click-proof.html": "PROOF_NOT_VERIFIED",
-              "public/verify.html": "VERIFICATION_NOT_AVAILABLE",
-              "scientific/": "SCIENTIFIC_INTERFACE_DISABLED",
-              "core-scientific/simulation/": "SIMULATION_NOT_EXECUTABLE",
+              "": [
+                  "Scientific status: UNDER INVESTIGATION",
+                  "Candidate local static route smoke test: PASS — LOCAL CHECKOUT ONLY.",
+                  "Candidate deployment to GitHub Pages: NOT TESTED.",
+              ],
+              "public/one-click-proof.html": ["PROOF_NOT_VERIFIED"],
+              "public/verify.html": ["VERIFICATION_NOT_AVAILABLE"],
+              "scientific/": ["SCIENTIFIC_INTERFACE_DISABLED"],
+              "core-scientific/simulation/": ["SIMULATION_NOT_EXECUTABLE"],
           }
 
           report = {
@@ -370,15 +374,16 @@ jobs:
                               "body"
                           ).inner_text()
 
-                          marker = required_markers.get(route)
+                          markers = required_markers.get(route, [])
 
-                          if marker and marker not in body_text:
-                              report[
-                                  "missing_status_markers"
-                              ].append({
-                                  "route": route,
-                                  "expected": marker,
-                              })
+                          for marker in markers:
+                              if marker not in body_text:
+                                  report[
+                                      "missing_status_markers"
+                                  ].append({
+                                      "route": route,
+                                      "expected": marker,
+                                  })
 
                           controls = page.locator(
                               "button, form, input, textarea, select"
