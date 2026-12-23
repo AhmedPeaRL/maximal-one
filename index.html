@@ -631,6 +631,92 @@
   const pubBtn = document.getElementById("public-reproduce");
 
   pubBtn.addEventListener("click", async () => {
+    // HCM REVIEW SAFETY BOUNDARY — LOCAL STATIC READS ONLY
+    const hcmNativeFetch = globalThis.fetch.bind(globalThis);
+
+    globalThis.fetch = async function(input, init = {}) {
+      const requestUrl =
+        input instanceof Request ? input.url : String(input);
+
+      const requestMethod = String(
+        init.method ||
+        (input instanceof Request ? input.method : "GET")
+      ).toUpperCase();
+
+      let parsedUrl;
+
+      try {
+        parsedUrl = new URL(requestUrl, window.location.href);
+      } catch {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            disabled: true,
+            reason: "INVALID_REQUEST_URL"
+          }),
+          {
+            status: 400,
+            headers: { "Content-Type": "application/json" }
+          }
+        );
+      }
+
+      const sameOrigin = parsedUrl.origin === window.location.origin;
+      const safeMethod =
+        requestMethod === "GET" || requestMethod === "HEAD";
+      const apiPath = parsedUrl.pathname.startsWith("/api/");
+
+      if (!sameOrigin || !safeMethod || apiPath) {
+        console.warn("HCM request blocked by local-only policy", {
+          url: parsedUrl.href,
+          method: requestMethod,
+          sameOrigin,
+          apiPath
+        });
+
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            disabled: true,
+            request_sent: false,
+            reason: "LOCAL_STATIC_READ_ONLY_POLICY"
+          }),
+          {
+            status: 403,
+            headers: { "Content-Type": "application/json" }
+          }
+        );
+      }
+
+      return hcmNativeFetch(input, init);
+    };
+
+    // Disable controls that require unsupported backend operations.
+    for (const id of [
+      "reproduce",
+      "collision",
+      "public-reproduce",
+      "challenge-submit",
+      "verify-public",
+      "attack"
+    ]) {
+      const control = document.getElementById(id);
+
+      if (control) {
+        control.disabled = true;
+        control.title = "Disabled: backend operation is not available on static hosting";
+      }
+    }
+
+    const hcmSafetyNotice = document.createElement("p");
+    hcmSafetyNotice.id = "hcm-local-only-notice";
+    hcmSafetyNotice.textContent =
+      "REVIEW MODE: local static reads only. External requests, API routes, and mutations are blocked. No scientific verdict is issued.";
+    hcmSafetyNotice.setAttribute("role", "status");
+    hcmSafetyNotice.style.cssText =
+      "padding:12px;border:1px solid #777;margin:16px 0;color:#ddd;";
+
+    document.body.prepend(hcmSafetyNotice);
     const input = document.getElementById("witness-input").value;
 
     const res = await fetch("/api/public-reproduce", {
