@@ -43,6 +43,29 @@ const apiHandlers = [
   ["proof-chain update", updateProofChain]
 ];
 
+test("retired API handlers reject every HTTP method", async () => {
+  const methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
+  for (const method of methods) {
+    for (const [name, handler] of apiHandlers) {
+      const { record, res } = recorder();
+
+      await handler({
+        method,
+        headers: {},
+        body: { unauthorized: true }
+      }, res);
+
+      assert.equal(record.statusCode, 410, `${name} / ${method}`);
+      assert.equal(
+        record.headers["Cache-Control"],
+        "no-store",
+        `${name} / ${method}`
+      );
+    }
+  }
+});
+
 test("all retired API handlers fail closed without external fetch", async () => {
   const originalFetch = globalThis.fetch;
   let fetchCalls = 0;
