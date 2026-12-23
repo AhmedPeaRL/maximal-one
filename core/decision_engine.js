@@ -1,21 +1,13 @@
-export function decisionEngine({
-  alpha,
-  sigma,
-  confidence,
-  drift
-}) {
+export function decisionEngine() {
   return {
     action: "HOLD",
-    asset: "EGX30",
-    confidence: null,
-    risk: {
-      max_position: 0,
-      stop_loss: null,
-      take_profit: null
-    },
+    decision_authorized: false,
     epistemic_policy: {
-      scientific_outputs_are_not_trading_authorization: true,
-      execution_disabled: true
-    }
+      execution_disabled: true,
+      market_recommendation_authorized: false,
+      scientific_claim_promotion_authorized: false,
+      external_dispatch_authorized: false
+    },
+    status: "NOT_A_SCIENTIFIC_VERDICT"
   };
 }
