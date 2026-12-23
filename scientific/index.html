@@ -1,129 +1,78 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Maximal-One Scientific Interface</title>
-
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MAXIMAL-ONE scientific research status.">
+  <title>MAXIMAL-ONE — Scientific Status</title>
   <style>
     body {
-      background: #ffffff;
-      color: #111;
-      font-family: Arial, sans-serif;
-      padding: 40px;
-      max-width: 900px;
-      margin: auto;
+      max-width: 850px;
+      margin: 40px auto;
+      padding: 20px;
+      font-family: system-ui, sans-serif;
+      line-height: 1.65;
+      background: #0b0b0b;
+      color: #e6e6e6;
     }
-
-    h1 {
-      font-size: 28px;
+    section {
+      margin: 18px 0;
+      padding: 20px;
+      border: 1px solid #383838;
+      border-radius: 8px;
+      background: #111;
     }
-
-    .box {
-      margin-top: 20px;
-      padding: 15px;
-      border: 1px solid #ccc;
+    .status {
+      color: #f0c674;
+      font-weight: 700;
     }
-
-    textarea {
-      width: 100%;
-      height: 100px;
-      margin-top: 10px;
-    }
-
-    button {
-      margin-top: 10px;
-      padding: 6px 12px;
-      cursor: pointer;
-    }
-
-    pre {
-      background: #f5f5f5;
-      padding: 10px;
-      overflow-x: auto;
-    }
+    a { color: #a8c7fa; }
   </style>
 </head>
-
 <body>
+<main>
+  <h1>MAXIMAL-ONE — Scientific Status</h1>
 
-<h1>Maximal-One: Scientific Interface</h1>
+  <section>
+    <h2>Interface availability</h2>
+    <p class="status">SCIENTIFIC_INTERFACE_DISABLED</p>
+    <p>
+      The previous interactive interface is not authorized
+      for operation on the current static deployment.
+    </p>
+    <p>
+      This page is a read-only status record.
+      It does not submit inputs or execute scientific models.
+    </p>
+  </section>
 
-<p>
-This interface provides direct interaction with the experimental system.
-No metaphysical assumptions are made.
-</p>
+  <section>
+    <h2>Scientific status</h2>
+    <ul>
+      <li>Central HCM claim: UNDER INVESTIGATION — NOT ESTABLISHED.</li>
+      <li>C* measurement: NOT VALIDATED.</li>
+      <li>Physical mechanism: NOT DERIVED.</li>
+      <li>Independent replication: NOT ESTABLISHED.</li>
+      <li>Backend/API deployment: UNKNOWN — NOT VERIFIED.</li>
+    </ul>
+  </section>
 
-<div class="box">
-  <b>System State</b>
-  <div id="state">loading...</div>
-</div>
+  <section>
+    <h2>Operational boundary</h2>
+    <ul>
+      <li>No API request is performed by this page.</li>
+      <li>No POST or other mutating request is performed.</li>
+      <li>No external service is contacted.</li>
+      <li>No human or patient data is collected.</li>
+      <li>No scientific verdict is generated.</li>
+    </ul>
+  </section>
 
-<div class="box">
-  <b>Submit Input</b>
-  <textarea id="input"></textarea>
-  <button onclick="send()">Submit</button>
-</div>
-
-<div class="box">
-  <b>Response</b>
-  <pre id="output"></pre>
-</div>
-
-<div class="box">
-  <b>Live Metrics</b>
-  <pre id="metrics"></pre>
-</div>
-
-<script>
-async function loadState() {
-  try {
-    const res = await fetch('../data/live_field_state.json');
-    const d = await res.json();
-
-    document.getElementById("state").innerText =
-      d.global_state + " | coherence: " + d.field_coherence;
-
-  } catch {
-    document.getElementById("state").innerText = "unavailable";
-  }
-}
-
-async function loadMetrics() {
-  try {
-    const res = await fetch('../public/live_truth.json');
-    const d = await res.json();
-
-    document.getElementById("metrics").innerText =
-      JSON.stringify(d, null, 2);
-
-  } catch {}
-}
-
-async function send() {
-  const value = document.getElementById("input").value;
-
-  const res = await fetch('/api/dispatch', {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({ input: value })
-  });
-
-  const data = await res.json();
-
-  document.getElementById("output").innerText =
-    JSON.stringify(data, null, 2);
-}
-
-setInterval(() => {
-  loadState();
-  loadMetrics();
-}, 3000);
-
-loadState();
-loadMetrics();
-</script>
-
+  <section>
+    <p><a href="../">Project home</a></p>
+    <p><a href="../orientation/">Orientation</a></p>
+    <p><a href="../docs/">Documentation</a></p>
+  </section>
+</main>
 </body>
 </html>

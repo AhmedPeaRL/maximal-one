@@ -1,0 +1,551 @@
+name: Static Read-only Candidate Chromium E2E (Review Only)
+
+on:
+  push:
+    branches:
+      - review/pages-static-release-candidate-9749de9
+    paths:
+      - "index.html"
+      - "public/**"
+      - "orientation/**"
+      - "scientific/**"
+      - "docs/**"
+      - "core-scientific/simulation/**"
+      - "tests/main_pages_static_runtime_contract.test.mjs"
+      - ".github/workflows/static-readonly-candidate-chromium-v1.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-readonly-candidate-chromium-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  static-readonly-chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Verify exact branch, commit, and parent
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_PARENT_SHA: 9749de9253f144eeda9e1b60cb219cfc5f201ecc
+        run: |
+          set -euo pipefail
+
+          test "$GITHUB_REF" = \
+            "refs/heads/review/pages-static-release-candidate-9749de9"
+
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+
+          test "$(git rev-parse HEAD^)" = \
+            "$EXPECTED_PARENT_SHA"
+
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+
+      - name: Install isolated Playwright
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python -m pip install \
+            --disable-pip-version-check \
+            playwright==1.55.0
+
+          python -m playwright install \
+            --with-deps chromium
+
+      - name: Run local project-path Chromium smoke test
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_PARENT_SHA: 9749de9253f144eeda9e1b60cb219cfc5f201ecc
+        run: |
+          set -euo pipefail
+
+          mkdir -p artifacts
+
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import threading
+
+          from datetime import datetime, timezone
+          from functools import partial
+          from http.server import (
+              SimpleHTTPRequestHandler,
+              ThreadingHTTPServer,
+          )
+          from pathlib import Path
+          from urllib.parse import urljoin, urlsplit, urlparse
+
+          from playwright.sync_api import (
+              sync_playwright,
+              TimeoutError as PlaywrightTimeoutError,
+          )
+
+          ROOT = Path.cwd().resolve()
+          HOST = "127.0.0.1"
+          PREFIX = "/maximal-one"
+          SERVER_MUTATIONS = []
+
+          class ReadOnlyHandler(SimpleHTTPRequestHandler):
+              def __init__(self, *args, **kwargs):
+                  super().__init__(
+                      *args,
+                      directory=str(ROOT),
+                      **kwargs,
+                  )
+
+              def log_message(self, format, *args):
+                  pass
+
+              def translate_path(self, path):
+                  parsed = urlsplit(path)
+                  local_path = parsed.path
+
+                  if local_path == PREFIX:
+                      local_path = "/"
+                  elif local_path.startswith(PREFIX + "/"):
+                      local_path = local_path[len(PREFIX):]
+
+                  return super().translate_path(local_path)
+
+              def reject_mutation(self, method):
+                  SERVER_MUTATIONS.append({
+                      "method": method,
+                      "path": self.path,
+                  })
+                  self.send_error(405, "Read-only test server")
+
+              def do_POST(self):
+                  self.reject_mutation("POST")
+
+              def do_PUT(self):
+                  self.reject_mutation("PUT")
+
+              def do_PATCH(self):
+                  self.reject_mutation("PATCH")
+
+              def do_DELETE(self):
+                  self.reject_mutation("DELETE")
+
+          server = ThreadingHTTPServer(
+              (HOST, 0),
+              partial(ReadOnlyHandler),
+          )
+
+          PORT = server.server_address[1]
+          BASE_URL = f"http://{HOST}:{PORT}{PREFIX}/"
+
+          server.daemon_threads = True
+          threading.Thread(
+              target=server.serve_forever,
+              daemon=True,
+          ).start()
+
+          routes = [
+              "",
+              "public/one-click-proof.html",
+              "public/verify.html",
+              "orientation/",
+              "scientific/",
+              "docs/",
+              "core-scientific/simulation/",
+          ]
+
+          required_markers = {
+              "": "Scientific status: UNDER INVESTIGATION",
+              "public/one-click-proof.html": "PROOF_NOT_VERIFIED",
+              "public/verify.html": "VERIFICATION_NOT_AVAILABLE",
+              "scientific/": "SCIENTIFIC_INTERFACE_DISABLED",
+              "core-scientific/simulation/": "SIMULATION_NOT_EXECUTABLE",
+          }
+
+          report = {
+              "schema": "HCM_STATIC_READONLY_CANDIDATE_CHROMIUM_V1",
+              "generated_at_utc": datetime.now(
+                  timezone.utc
+              ).isoformat(),
+              "source_commit": os.environ["EXPECTED_SHA"],
+              "expected_parent_sha": os.environ[
+                  "EXPECTED_PARENT_SHA"
+              ],
+              "source_branch":
+                  "review/pages-static-release-candidate-9749de9",
+              "deployment_tested": False,
+              "mode": "LOCAL_CHECKOUT_ONLY",
+              "base_url": BASE_URL,
+              "browser": {},
+              "routes": [],
+              "requests": [],
+              "responses": [],
+              "failed_requests": [],
+              "bad_responses": [],
+              "console_errors": [],
+              "page_errors": [],
+              "external_requests_blocked": [],
+              "non_get_requests_blocked": [],
+              "external_links": [],
+              "missing_status_markers": [],
+              "control_elements": [],
+              "server_mutation_attempts": SERVER_MUTATIONS,
+              "api_requests_observed": [],
+              "controls_clicked": 0,
+              "browser_interaction_performed": False,
+              "mutating_requests_sent": 0,
+              "external_requests_sent": 0,
+              "api_requests_sent": 0,
+          }
+
+          try:
+              with sync_playwright() as playwright:
+                  browser = playwright.chromium.launch(
+                      headless=True
+                  )
+
+                  report["browser"] = {
+                      "name": "chromium",
+                      "version": browser.version,
+                  }
+
+                  context = browser.new_context()
+
+                  def route_guard(route):
+                      request = route.request
+                      parsed = urlparse(request.url)
+
+                      local_origin = (
+                          parsed.scheme == "http"
+                          and parsed.hostname == HOST
+                          and parsed.port == PORT
+                      )
+
+                      if not local_origin:
+                          report[
+                              "external_requests_blocked"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                          })
+                          route.abort()
+                          return
+
+                      if request.method.upper() not in {
+                          "GET",
+                          "HEAD",
+                      }:
+                          report[
+                              "non_get_requests_blocked"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                          })
+                          route.abort()
+                          return
+
+                      if "/api/" in parsed.path:
+                          report[
+                              "api_requests_observed"
+                          ].append(request.url)
+
+                      route.continue_()
+
+                  context.route("**/*", route_guard)
+
+                  for route in routes:
+                      page = context.new_page()
+
+                      page.on(
+                          "request",
+                          lambda request: report[
+                              "requests"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                              "resource_type":
+                                  request.resource_type,
+                          }),
+                      )
+
+                      page.on(
+                          "response",
+                          lambda response: report[
+                              "responses"
+                          ].append({
+                              "url": response.url,
+                              "status": response.status,
+                              "content_type":
+                                  response.headers.get(
+                                      "content-type",
+                                      "",
+                                  ),
+                          }),
+                      )
+
+                      page.on(
+                          "requestfailed",
+                          lambda request: report[
+                              "failed_requests"
+                          ].append({
+                              "url": request.url,
+                              "method": request.method,
+                              "failure": request.failure,
+                          }),
+                      )
+
+                      page.on(
+                          "console",
+                          lambda message: report[
+                              "console_errors"
+                          ].append({
+                              "type": message.type,
+                              "text": message.text,
+                          })
+                          if message.type == "error"
+                          else None,
+                      )
+
+                      page.on(
+                          "pageerror",
+                          lambda error: report[
+                              "page_errors"
+                          ].append(str(error)),
+                      )
+
+                      navigation = {
+                          "route": route,
+                          "url": BASE_URL + route,
+                          "status": None,
+                          "content_type": None,
+                          "title": None,
+                          "navigation_error": None,
+                      }
+
+                      try:
+                          response = page.goto(
+                              navigation["url"],
+                              wait_until="domcontentloaded",
+                              timeout=20000,
+                          )
+
+                          if response is not None:
+                              navigation["status"] = response.status
+                              navigation["content_type"] = (
+                                  response.headers.get(
+                                      "content-type",
+                                      "",
+                                  )
+                              )
+
+                          navigation["title"] = page.title()
+
+                          try:
+                              page.wait_for_load_state(
+                                  "networkidle",
+                                  timeout=8000,
+                              )
+                          except PlaywrightTimeoutError:
+                              pass
+
+                          page.wait_for_timeout(300)
+
+                          body_text = page.locator(
+                              "body"
+                          ).inner_text()
+
+                          marker = required_markers.get(route)
+
+                          if marker and marker not in body_text:
+                              report[
+                                  "missing_status_markers"
+                              ].append({
+                                  "route": route,
+                                  "expected": marker,
+                              })
+
+                          controls = page.locator(
+                              "button, form, input, textarea, select"
+                          ).count()
+
+                          if controls:
+                              report["control_elements"].append({
+                                  "route": route,
+                                  "count": controls,
+                              })
+
+                          hrefs = page.locator("a").evaluate_all(
+                              "(items) => items.map("
+                              "item => item.getAttribute('href')"
+                              ").filter(Boolean)"
+                          )
+
+                          for href in hrefs:
+                              target = urlparse(
+                                  urljoin(page.url, href)
+                              )
+
+                              if not (
+                                  target.scheme == "http"
+                                  and target.hostname == HOST
+                                  and target.port == PORT
+                              ):
+                                  report[
+                                      "external_links"
+                                  ].append({
+                                      "route": route,
+                                      "href": href,
+                                  })
+
+                      except Exception as error:
+                          navigation["navigation_error"] = str(
+                              error
+                          )
+
+                      report["routes"].append(navigation)
+                      page.close()
+
+                  context.close()
+                  browser.close()
+
+              report["server_mutation_attempts"] = (
+                  SERVER_MUTATIONS
+              )
+
+              report["bad_responses"] = [
+                  response
+                  for response in report["responses"]
+                  if response["status"] >= 400
+              ]
+
+              routes_ok = (
+                  len(report["routes"]) == len(routes)
+                  and all(
+                      item["status"] == 200
+                      and "text/html" in (
+                          item["content_type"] or ""
+                      )
+                      and item["navigation_error"] is None
+                      for item in report["routes"]
+                  )
+              )
+
+              methods_ok = (
+                  not report["non_get_requests_blocked"]
+                  and all(
+                      item["method"] in {"GET", "HEAD"}
+                      for item in report["requests"]
+                  )
+              )
+
+              network_ok = (
+                  not report["external_requests_blocked"]
+                  and not report["external_links"]
+                  and not report["api_requests_observed"]
+              )
+
+              runtime_ok = (
+                  not report["failed_requests"]
+                  and not report["bad_responses"]
+                  and not report["console_errors"]
+                  and not report["page_errors"]
+              )
+
+              readonly_ok = (
+                  not report["control_elements"]
+                  and not report["server_mutation_attempts"]
+                  and report["controls_clicked"] == 0
+                  and report["mutating_requests_sent"] == 0
+              )
+
+              markers_ok = (
+                  not report["missing_status_markers"]
+              )
+
+              report["assertions"] = {
+                  "all_seven_routes_return_http_200": routes_ok,
+                  "only_local_get_head_requests": methods_ok,
+                  "no_external_requests_or_links": network_ok,
+                  "no_browser_runtime_errors": runtime_ok,
+                  "no_interactive_controls_or_mutations": readonly_ok,
+                  "required_status_markers_present": markers_ok,
+              }
+
+              report["status"] = (
+                  "PASS"
+                  if all(report["assertions"].values())
+                  else "REVIEW_REQUIRED"
+              )
+
+              report["limitations"] = [
+                  "This test serves the exact local candidate checkout.",
+                  "It does not test deployed Main or GitHub Pages.",
+                  "No backend or production endpoint is invoked.",
+                  "Only localhost GET and HEAD browser requests are allowed.",
+                  "External and non-GET requests are blocked before dispatch.",
+                  "No controls are clicked and no input is submitted.",
+                  "This is software evidence, not scientific evidence.",
+              ]
+
+          except Exception as error:
+              report["status"] = "REVIEW_REQUIRED"
+              report["test_error"] = str(error)
+
+          finally:
+              server.shutdown()
+              server.server_close()
+
+          output = (
+              json.dumps(report, indent=2, ensure_ascii=False)
+              + "\n"
+          ).encode("utf-8")
+
+          output_path = Path(
+              "artifacts/static_readonly_candidate_chromium_v1.json"
+          )
+
+          output_path.write_bytes(output)
+
+          digest = hashlib.sha256(output).hexdigest()
+
+          Path(
+              "artifacts/static_readonly_candidate_chromium_v1.sha256"
+          ).write_text(
+              f"{digest}  {output_path.name}\n",
+              encoding="utf-8",
+          )
+
+          print(output.decode("utf-8"))
+
+          if report["status"] != "PASS":
+              raise SystemExit(
+                  "Static read-only candidate requires review."
+              )
+          PY
+
+      - name: Upload exact-commit Chromium evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: static-readonly-candidate-chromium-${{ github.run_id }}
+          path: |
+            artifacts/static_readonly_candidate_chromium_v1.json
+            artifacts/static_readonly_candidate_chromium_v1.sha256
+          if-no-files-found: error
+          retention-days: 90

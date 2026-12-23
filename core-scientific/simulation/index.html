@@ -1,60 +1,78 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>Presence Simulation</title>
-  <meta charset="UTF-8">
-  <script src="/kernel/sovereign.kernel.js"></script>
-  <script src="/integrity/rebuild.js"></script>
-  <script src="/kernel/state-evolution.js"></script>
-  <script src="/kernel/temporal-model.js"></script>
-  <canvas id="chart"></canvas>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="/simulation/graph.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAXIMAL-ONE — Simulation Status</title>
   <style>
     body {
-      font-family: system-ui;
-      max-width: 600px;
-      margin: 50px auto;
+      max-width: 850px;
+      margin: 40px auto;
+      padding: 20px;
+      font-family: system-ui, sans-serif;
+      line-height: 1.65;
+      background: #0b0b0b;
+      color: #e6e6e6;
     }
-    button {
-      margin-top: 10px;
+    section {
+      margin: 18px 0;
+      padding: 20px;
+      border: 1px solid #383838;
+      border-radius: 8px;
+      background: #111;
     }
+    .status {
+      color: #f0c674;
+      font-weight: 700;
+    }
+    a { color: #a8c7fa; }
   </style>
 </head>
 <body>
+<main>
+  <h1>Simulation Archive — Status</h1>
 
-<h1>Presence Simulation</h1>
+  <section>
+    <h2>Availability</h2>
+    <p class="status">SIMULATION_NOT_EXECUTABLE</p>
+    <p>
+      The previous interactive simulation depended on unavailable
+      scripts and undefined runtime functions.
+    </p>
+    <p>
+      No simulation is executed by this page.
+    </p>
+  </section>
 
-<p>Current Presence: <span id="presence-value">0</span></p>
-<p>Silence State: <span id="silence-value">true</span></p>
+  <section>
+    <h2>Scientific boundary</h2>
+    <ul>
+      <li>No validated consciousness measurement is performed.</li>
+      <li>No phenomenological state is observed.</li>
+      <li>No physical mechanism is tested.</li>
+      <li>No causal inference is produced.</li>
+      <li>No real-world physical outcome is measured.</li>
+    </ul>
+  </section>
 
-<button onclick="simulateEvent()">Trigger Event (weight 5)</button>
+  <section>
+    <h2>Future eligibility</h2>
+    <p>
+      Any replacement simulation must declare its equations,
+      assumptions, synthetic data-generating process,
+      known ground truth, parameter-recovery targets,
+      model-recovery targets, and failure conditions.
+    </p>
+    <p>
+      Synthetic feasibility cannot establish consciousness
+      measurement or physical causation.
+    </p>
+  </section>
 
-<button onclick="recompute()">Recompute From Witness</button>
-  
-<script>
-  function simulateEvent() {
-    witness(5);
-    render();
-  }
-
-  function render() {
-    document.getElementById("presence-value").innerText = STATE.presence.toFixed(2);
-    document.getElementById("silence-value").innerText = STATE.silence;
-  }
-
-  async function recompute() {
-  const state = await recomputeStateFromWitness();
-
-  document.getElementById("presence-value").innerText =
-    state.presence.toFixed(2);
-
-  document.getElementById("silence-value").innerText =
-    state.silence;
-  }
-
-  render();
-</script>
-
+  <section>
+    <p><a href="../../">Project home</a></p>
+    <p><a href="../../scientific/">Scientific status</a></p>
+  </section>
+</main>
 </body>
 </html>

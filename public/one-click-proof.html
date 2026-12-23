@@ -1,55 +1,70 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>maximal-one — Live Proof</title>
-<style>
-body {
-  background: #0a0a0a;
-  color: #e6e6e6;
-  font-family: monospace;
-  padding: 40px;
-}
-.box {
-  border: 1px solid #333;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-.good { color: #00ff9c; }
-.warn { color: #ffcc00; }
-.bad { color: #ff4d4d; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MAXIMAL-ONE — Evidence Status</title>
+  <style>
+    body {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 20px;
+      font-family: system-ui, sans-serif;
+      line-height: 1.65;
+      background: #0b0b0b;
+      color: #e6e6e6;
+    }
+    section {
+      padding: 20px;
+      margin: 18px 0;
+      border: 1px solid #383838;
+      border-radius: 8px;
+      background: #111;
+    }
+    .status {
+      color: #f0c674;
+      font-weight: 700;
+    }
+    code { overflow-wrap: anywhere; }
+    a { color: #a8c7fa; }
+  </style>
 </head>
 <body>
+<main>
+  <h1>MAXIMAL-ONE — Evidence Status</h1>
 
-<h1>maximal-one — Live Irreducible Proof</h1>
+  <section>
+    <p class="status">PROOF_NOT_VERIFIED</p>
+    <p>
+      No independently verified canonical reproducibility
+      report is available at the declared project path.
+    </p>
+  </section>
 
-<div class="box">
-  <h2>Truth State</h2>
-  <pre id="truth">loading...</pre>
-</div>
+  <section>
+    <h2>Required evidence</h2>
+    <p>
+      Missing resource:
+      <code>public/repro_bundle/canonical_report.json</code>
+    </p>
+    <p>
+      The presence of public/live_truth.json does not by itself
+      establish scientific proof, causal evidence, or replication.
+    </p>
+  </section>
 
-<div class="box">
-  <h2>Reproducibility Signal</h2>
-  <pre id="report">loading...</pre>
-</div>
+  <section>
+    <h2>Execution boundary</h2>
+    <ul>
+      <li>No proof calculation is performed.</li>
+      <li>No external request is made.</li>
+      <li>No API endpoint is invoked.</li>
+      <li>No scientific claim is promoted.</li>
+    </ul>
+  </section>
 
-<script>
-async function load() {
-  try {
-    const truth = await fetch("live_truth.json").then(r => r.json());
-    document.getElementById("truth").textContent = JSON.stringify(truth, null, 2);
-
-    const report = await fetch("repro_bundle/canonical_report.json").then(r => r.json());
-    document.getElementById("report").textContent = JSON.stringify(report.spectral_profile, null, 2);
-
-  } catch (e) {
-    document.body.innerHTML += "<p class='bad'>Failed to load live data</p>";
-  }
-}
-
-load();
-</script>
-
+  <p><a href="../">Project home</a></p>
+  <p><a href="../scientific/">Scientific status</a></p>
+</main>
 </body>
 </html>
