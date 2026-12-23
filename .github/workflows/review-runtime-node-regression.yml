@@ -52,4 +52,4 @@ jobs:
         run: node --test tests/browser-runtime/*.test.js
 
       - name: Run closed Python egress regression tests
-        run: python -m unittest tests.browser-runtime.test_api_retirement_egress -v
+        run: python tests/browser-runtime/test_api_retirement_egress.py -v
