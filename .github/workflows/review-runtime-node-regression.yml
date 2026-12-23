@@ -48,5 +48,8 @@ jobs:
           node --version
           npm --version
 
-      - name: Run browser-runtime regression tests
+      - name: Run browser-runtime Node regression tests
         run: node --test tests/browser-runtime/*.test.js
+
+      - name: Run closed Python egress regression tests
+        run: python -m unittest tests.browser-runtime.test_api_retirement_egress -v
