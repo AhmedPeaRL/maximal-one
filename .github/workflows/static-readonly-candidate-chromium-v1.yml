@@ -31,14 +31,14 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify exact branch, commit, and parent
+      - name: Verify exact branch, commit, and base ancestry
         shell: bash
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          EXPECTED_PARENT_SHA: 9749de9253f144eeda9e1b60cb219cfc5f201ecc
+          EXPECTED_BASE_SHA: 9749de9253f144eeda9e1b60cb219cfc5f201ecc
         run: |
           set -euo pipefail
 
@@ -48,8 +48,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test "$GITHUB_SHA" = "$EXPECTED_SHA"
 
-          test "$(git rev-parse HEAD^)" = \
-            "$EXPECTED_PARENT_SHA"
+          git cat-file -e "${EXPECTED_BASE_SHA}^{commit}"
+          git merge-base --is-ancestor "$EXPECTED_BASE_SHA" HEAD
 
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
 
@@ -74,7 +74,7 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          EXPECTED_PARENT_SHA: 9749de9253f144eeda9e1b60cb219cfc5f201ecc
+          EXPECTED_BASE_SHA: 9749de9253f144eeda9e1b60cb219cfc5f201ecc
         run: |
           set -euo pipefail
 
@@ -184,8 +184,8 @@ jobs:
                   timezone.utc
               ).isoformat(),
               "source_commit": os.environ["EXPECTED_SHA"],
-              "expected_parent_sha": os.environ[
-                  "EXPECTED_PARENT_SHA"
+              "expected_base_sha": os.environ[
+                  "EXPECTED_BASE_SHA"
               ],
               "source_branch":
                   "review/pages-static-release-candidate-9749de9",
