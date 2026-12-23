@@ -76,9 +76,7 @@ test("all retired API handlers fail closed without external fetch", async () => 
       await handler({ method: "POST", headers: { origin: "https://ahmedpearl.github.io" }, body: {} }, res);
       assert.equal(record.statusCode, 410, name);
       assert.equal(record.headers["Cache-Control"], "no-store", name);
-      if (name !== "proof-chain update") {
-        assert.equal(record.body.retired, true, name);
-      }
+      assert.equal(record.body.retired, true, name);
     }
 
     assert.equal(COMMIT_WITNESS_STATUS, "DISABLED_NO_NETWORK");
