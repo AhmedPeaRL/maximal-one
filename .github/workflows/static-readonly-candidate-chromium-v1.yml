@@ -31,14 +31,14 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 1
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Verify exact branch, commit, and parent
         shell: bash
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          EXPECTED_PARENT_SHA: 777cd08d9b17238cfb70cc8bb34a3735724a294c
+          EXPECTED_PARENT_SHA: 162392a15c25e1b005b1facfb9745bbb692bae2b
         run: |
           set -euo pipefail
 
@@ -74,7 +74,7 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ github.sha }}
-          EXPECTED_PARENT_SHA: 777cd08d9b17238cfb70cc8bb34a3735724a294c
+          EXPECTED_PARENT_SHA: 162392a15c25e1b005b1facfb9745bbb692bae2b
         run: |
           set -euo pipefail
 
