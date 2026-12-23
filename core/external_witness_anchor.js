@@ -1,18 +1,23 @@
 export async function externalWitnessAnchor(payload) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(JSON.stringify(payload));
+  const subtle = globalThis.crypto?.subtle;
 
-  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+  if (!subtle) {
+    throw new Error("Web Crypto unavailable");
+  }
 
-  // bind to public external timestamp (uncontrollable)
-  const res = await fetch("https://worldtimeapi.org/api/timezone/Etc/UTC");
-  const timeData = await res.json();
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = await subtle.digest("SHA-256", bytes);
+
+  const hash = Array.from(
+    new Uint8Array(digest),
+    byte => byte.toString(16).padStart(2, "0")
+  ).join("");
 
   return {
-    hash: hashHex,
-    external_time: timeData.utc_datetime,
-    source: "worldtimeapi.org"
+    hash,
+    timestamp: new Date().toISOString(),
+    source: "LOCAL_BROWSER_ONLY",
+    external_anchor: false,
+    signature_status: "UNSIGNED_HASH_ONLY"
   };
 }
