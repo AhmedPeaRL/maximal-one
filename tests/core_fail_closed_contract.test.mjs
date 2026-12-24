@@ -5,6 +5,7 @@ import { webcrypto } from "node:crypto";
 import { decisionEngine } from "../core/decision_engine.js";
 import { selfCorrectionLoop } from "../core/self_correction_loop.js";
 import { systemSpine } from "../core/system_spine.js";
+import { buildWitnessEnvelope } from "../core/witness_integrity.js";
 
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, "crypto", {
@@ -114,6 +115,7 @@ test("system spine passes the actual envelope payload to consumers", async () =>
   let externalInput;
 
   const modules = makeModules({
+    buildEnvelope: buildWitnessEnvelope,
     decisionEngine: input => {
       decisionInput = input;
       return decisionEngine(input);
@@ -136,22 +138,23 @@ test("system spine passes the actual envelope payload to consumers", async () =>
 
   const result = await systemSpine("test", modules);
 
-  assert.equal(result.envelope.payload.input, "test");
+  const fieldPayload = result.envelope.payload.input;
 
-  assert.equal(result.envelope.payload.alpha, null);
-  assert.equal(result.envelope.payload.sigma, null);
+  assert.equal(fieldPayload.input, "test");
+
+  assert.equal(fieldPayload.alpha, null);
+  assert.equal(fieldPayload.sigma, null);
+  assert.equal(fieldPayload.confidence, null);
+  assert.equal(fieldPayload.drift, null);
 
   assert.deepEqual(decisionInput, {
-    alpha: null,
-    sigma: null,
-    confidence: null,
-    drift: null
+    alpha: fieldPayload.alpha,
+    sigma: fieldPayload.sigma,
+    confidence: fieldPayload.confidence,
+    drift: fieldPayload.drift
   });
 
-  assert.deepEqual(
-    correctionInput,
-    result.envelope.payload
-  );
+  assert.deepEqual(correctionInput, fieldPayload);
 
   assert.deepEqual(externalInput, result.envelope);
 
