@@ -14,15 +14,6 @@ if (!globalThis.crypto?.subtle) {
   });
 }
 
-function makeEnvelope(payload) {
-  return {
-    payload,
-    hash: "a".repeat(64),
-    algorithm: "SHA-256",
-    signature_status: "UNSIGNED_HASH_ONLY"
-  };
-}
-
 function makeModules(overrides = {}) {
   return {
     bindReality: async () => ({ source: "test" }),
@@ -35,7 +26,7 @@ function makeModules(overrides = {}) {
       drift: null
     }),
 
-    buildEnvelope: async field => makeEnvelope(field),
+    buildEnvelope: buildWitnessEnvelope,
 
     decisionEngine,
 
