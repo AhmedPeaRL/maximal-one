@@ -93,7 +93,7 @@ export async function systemSpine(input, modules) {
     throw new TypeError("INVALID_ENVELOPE_RESULT");
   }
 
-  // The envelope contract is a wrapper containing a payload.
+  // The witness envelope wraps the field object under payload.input.
   const envelopePayload = envelope.payload;
 
   if (
@@ -104,21 +104,31 @@ export async function systemSpine(input, modules) {
     throw new TypeError("INVALID_ENVELOPE_PAYLOAD");
   }
 
-  // Decisions consume the actual payload, not wrapper metadata.
+  const fieldPayload = envelopePayload.input;
+
+  if (
+    !fieldPayload ||
+    typeof fieldPayload !== "object" ||
+    Array.isArray(fieldPayload)
+  ) {
+    throw new TypeError("INVALID_ENVELOPE_INPUT");
+  }
+
+  // Decisions consume the validated field object inside the envelope.
   const decision = requireFailClosedDecision(
     decisionEngine({
-      alpha: envelopePayload.alpha,
-      sigma: envelopePayload.sigma,
-      confidence: envelopePayload.confidence,
-      drift: envelopePayload.drift
+      alpha: fieldPayload.alpha,
+      sigma: fieldPayload.sigma,
+      confidence: fieldPayload.confidence,
+      drift: fieldPayload.drift
     })
   );
 
   // Preserve the full envelope for local hash-only anchoring.
   const external = await externalAnchor(envelope);
 
-  // Correction consumes the same validated payload contract.
-  const correction = await selfCorrect(envelopePayload);
+  // Correction consumes the same validated field object.
+  const correction = await selfCorrect(fieldPayload);
 
   const result = {
     reality,
