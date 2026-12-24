@@ -1,7 +1,7 @@
 {
   "schema": "HCM_PAGES_GET_ONLY_EXACT_PARITY_TRIGGER_V3",
-  "request_id": "2026-12-23-main-pages-guarded-runtime-recheck-06-831ff76",
-  "purpose": "Repeat guarded deployed Pages Chromium JavaScript runtime assurance and GET-only exact byte parity against the current deployed Main source. Review branch starting snapshot: c55168f3bc851c7a8e67f3f33da1eeacc5354af6. Main baseline observed: 9749de9253f144eeda9e1b60cb219cfc5f201ecc. The workflow must fetch and record the exact Main commit used at runtime. No controls, API calls, external requests, mutations, deployment changes, or scientific promotion are authorized.",
+  "request_id": "2026-12-24-e725-main-pages-guarded-runtime-recheck-01",
+  "purpose": "Request a fresh read-only deployed Pages Chromium runtime check and GET-only exact byte parity against the exact current Main commit. Review branch starting snapshot: e725d1b504fcd6a79e660dce8325fa6dcc148163. Main baseline at request time: 9749de9253f144eeda9e1b60cb219cfc5f201ecc. The workflow must fetch and record the exact Main commit used at runtime. No controls, API calls, external requests, mutations, deployment changes, or scientific promotion are authorized.",
   "review_branch": "review/type1-v4-remediation",
   "deployment_source": "main",
   "deployment_directory": "/(root)",
