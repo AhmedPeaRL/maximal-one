@@ -10,8 +10,8 @@ on:
       - "orientation/**"
       - "scientific/**"
       - "docs/**"
+      - "core-scientific/attractor-field/**"
       - "core-scientific/simulation/**"
-      - "tests/main_pages_static_runtime_contract.test.mjs"
       - ".github/workflows/static-readonly-candidate-chromium-v1.yml"
 
 permissions:
