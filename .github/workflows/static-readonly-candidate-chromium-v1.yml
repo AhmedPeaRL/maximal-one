@@ -94,6 +94,7 @@ jobs:
           )
           from pathlib import Path
           from urllib.parse import urljoin, urlsplit, urlparse, unquote
+          from http.client import HTTPConnection
 
           from playwright.sync_api import (
               sync_playwright,
@@ -159,6 +160,55 @@ jobs:
                           f"Path-scope guard failed: {value!r}: "
                           f"{actual!r} != {expected!r}"
                       )
+          
+          def run_http_handler_scope_tests():
+              cases = [
+                  ("GET", PREFIX + "/", 200),
+                  ("HEAD", PREFIX + "/", 200),
+                  ("GET", PREFIX + "/docs/", 200),
+                  ("GET", PREFIX + "/docs/dashboard.js", 200),
+
+                  ("GET", "/.git/config", 403),
+                  ("GET", PREFIX + "/.git/config", 403),
+                  ("GET", PREFIX + "/.github/workflows/test.yml", 403),
+                  ("GET", PREFIX + "/api/health", 403),
+                  ("GET", PREFIX + "/%2e%2e/.git/config", 403),
+                  ("GET", PREFIX + "/index.html?probe=1", 403),
+                  ("GET", "/outside/index.html", 403),
+              ]
+
+              results = []
+
+              for method, path, expected_status in cases:
+                  connection = HTTPConnection(
+                      HOST,
+                      PORT,
+                      timeout=5,
+                  )
+
+                  try:
+                      connection.request(method, path)
+                      response = connection.getresponse()
+                      response.read()
+                      actual_status = response.status
+                  finally:
+                      connection.close()
+
+                  results.append({
+                      "method": method,
+                      "path": path,
+                      "expected_status": expected_status,
+                      "actual_status": actual_status,
+                  })
+
+                  if actual_status != expected_status:
+                      raise AssertionError(
+                          f"HTTP scope test failed: {method} {path}: "
+                          f"{actual_status} != {expected_status}"
+                      )
+
+              return results
+
           SERVER_MUTATIONS = []
 
           class ReadOnlyHandler(SimpleHTTPRequestHandler):
@@ -278,6 +328,8 @@ jobs:
               "browser_interaction_performed": False,
               "out_of_scope_requests_blocked": [],
               "scope_guard_self_tests_passed": False,
+              "scope_guard_http_tests_passed": False,
+              "scope_guard_http_test_results": [],
               "mutating_requests_sent": 0,
               "external_requests_sent": 0,
               "api_requests_sent": 0,
@@ -287,6 +339,11 @@ jobs:
               with sync_playwright() as playwright:
                   run_scope_guard_self_tests()
                   report["scope_guard_self_tests_passed"] = True
+
+                  report["scope_guard_http_test_results"] = (
+                      run_http_handler_scope_tests()
+                  )
+                  report["scope_guard_http_tests_passed"] = True
                   browser = playwright.chromium.launch(
                       headless=True
                   )
@@ -541,6 +598,7 @@ jobs:
                   and not report["api_requests_observed"]
                   and not report["out_of_scope_requests_blocked"]
                   and report["scope_guard_self_tests_passed"]
+                  and report["scope_guard_http_tests_passed"]
               )
 
               runtime_ok = (
@@ -568,6 +626,9 @@ jobs:
                   "no_browser_runtime_errors": runtime_ok,
                   "no_interactive_controls_or_mutations": readonly_ok,
                   "required_status_markers_present": markers_ok,
+                  "server_rejects_out_of_scope_paths": (
+                      report["scope_guard_http_tests_passed"]
+                  ),
               }
 
               report["status"] = (
