@@ -1,0 +1,31 @@
+name: WDC-SILSO Source Acquisition and Comparison
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download and compare official WDC-SILSO files
+        id: audit
+        continue-on-error: true
+        run: python3 scripts/acquire_wdc_silso_source.py
+
+      - name: Upload raw source and comparison report
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: wdc-silso-source-audit-${{ github.run_id }}
+          path: real-data/source-snapshots/wdc_silso/
+          if-no-files-found: warn
+          retention-days: 90
