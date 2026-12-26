@@ -93,7 +93,7 @@ jobs:
               ThreadingHTTPServer,
           )
           from pathlib import Path
-          from urllib.parse import urljoin, urlsplit, urlparse
+          from urllib.parse import urljoin, urlsplit, urlparse, unquote
 
           from playwright.sync_api import (
               sync_playwright,
@@ -103,6 +103,62 @@ jobs:
           ROOT = Path.cwd().resolve()
           HOST = "127.0.0.1"
           PREFIX = "/maximal-one"
+          ALLOWED_FILES = {
+              "index.html",
+              "public/one-click-proof.html",
+              "public/verify.html",
+              "orientation/index.html",
+              "scientific/index.html",
+              "docs/index.html",
+              "docs/dashboard.js",
+              "core-scientific/attractor-field/raw-history.json",
+              "core-scientific/attractor-field/statistical-state.json",
+              "core-scientific/simulation/index.html",
+          }
+
+          def allowed_relative_path(value):
+              parsed = urlsplit(value)
+
+              if parsed.query or parsed.fragment:
+                  return None
+
+              path = unquote(parsed.path)
+
+              if path in {PREFIX, PREFIX + "/"}:
+                  relative = "index.html"
+              elif path.startswith(PREFIX + "/"):
+                  relative = path[len(PREFIX) + 1:]
+                  if relative.endswith("/"):
+                      relative += "index.html"
+              else:
+                  return None
+
+              return relative if relative in ALLOWED_FILES else None
+
+          def run_scope_guard_self_tests():
+              cases = [
+                  (PREFIX + "/", "index.html"),
+                  (PREFIX + "/public/one-click-proof.html",
+                   "public/one-click-proof.html"),
+                  (PREFIX + "/docs/", "docs/index.html"),
+                  (PREFIX + "/docs/dashboard.js", "docs/dashboard.js"),
+                  ("/.git/config", None),
+                  (PREFIX + "/.git/config", None),
+                  (PREFIX + "/.github/workflows/test.yml", None),
+                  (PREFIX + "/api/health", None),
+                  (PREFIX + "/docs/assurance/private.md", None),
+                  (PREFIX + "/index.html?probe=1", None),
+                  ("/outside/index.html", None),
+                  (PREFIX + "/%2e%2e/.git/config", None),
+              ]
+
+              for value, expected in cases:
+                  actual = allowed_relative_path(value)
+                  if actual != expected:
+                      raise AssertionError(
+                          f"Path-scope guard failed: {value!r}: "
+                          f"{actual!r} != {expected!r}"
+                      )
           SERVER_MUTATIONS = []
 
           class ReadOnlyHandler(SimpleHTTPRequestHandler):
@@ -117,15 +173,22 @@ jobs:
                   pass
 
               def translate_path(self, path):
-                  parsed = urlsplit(path)
-                  local_path = parsed.path
+                  relative = allowed_relative_path(path)
+                  if relative is None:
+                      return str(ROOT / "__hcm_blocked_resource__")
+                  return str(ROOT / relative)
 
-                  if local_path == PREFIX:
-                      local_path = "/"
-                  elif local_path.startswith(PREFIX + "/"):
-                      local_path = local_path[len(PREFIX):]
+              def do_GET(self):
+                  if allowed_relative_path(self.path) is None:
+                      self.send_error(403, "Out-of-scope static path")
+                      return
+                  super().do_GET()
 
-                  return super().translate_path(local_path)
+              def do_HEAD(self):
+                  if allowed_relative_path(self.path) is None:
+                      self.send_error(403, "Out-of-scope static path")
+                      return
+                  super().do_HEAD()
 
               def reject_mutation(self, method):
                   SERVER_MUTATIONS.append({
@@ -213,6 +276,8 @@ jobs:
               "api_requests_observed": [],
               "controls_clicked": 0,
               "browser_interaction_performed": False,
+              "out_of_scope_requests_blocked": [],
+              "scope_guard_self_tests_passed": False,
               "mutating_requests_sent": 0,
               "external_requests_sent": 0,
               "api_requests_sent": 0,
@@ -220,6 +285,8 @@ jobs:
 
           try:
               with sync_playwright() as playwright:
+                  run_scope_guard_self_tests()
+                  report["scope_guard_self_tests_passed"] = True
                   browser = playwright.chromium.launch(
                       headless=True
                   )
@@ -233,7 +300,8 @@ jobs:
 
                   def route_guard(route):
                       request = route.request
-                      parsed = urlparse(request.url)
+                      parsed = urlsplit(request.url)
+                      method = request.method.upper()
 
                       local_origin = (
                           parsed.scheme == "http"
@@ -242,32 +310,40 @@ jobs:
                       )
 
                       if not local_origin:
-                          report[
-                              "external_requests_blocked"
-                          ].append({
+                          report["external_requests_blocked"].append({
                               "url": request.url,
-                              "method": request.method,
+                              "method": method,
                           })
                           route.abort()
                           return
 
-                      if request.method.upper() not in {
-                          "GET",
-                          "HEAD",
-                      }:
-                          report[
-                              "non_get_requests_blocked"
-                          ].append({
+                      if method not in {"GET", "HEAD"}:
+                          report["non_get_requests_blocked"].append({
                               "url": request.url,
-                              "method": request.method,
+                              "method": method,
                           })
                           route.abort()
                           return
 
-                      if "/api/" in parsed.path:
-                          report[
-                              "api_requests_observed"
-                          ].append(request.url)
+                      relative = allowed_relative_path(request.url)
+
+                      if relative is None:
+                          report["out_of_scope_requests_blocked"].append({
+                              "url": request.url,
+                              "method": method,
+                          })
+
+                          raw_path = unquote(parsed.path)
+                          if raw_path.startswith(PREFIX + "/"):
+                              relative_path = raw_path[len(PREFIX) + 1:]
+                              if (
+                                  relative_path == "api"
+                                  or relative_path.startswith("api/")
+                              ):
+                                  report["api_requests_observed"].append(request.url)
+
+                          route.abort()
+                          return
 
                       route.continue_()
 
@@ -463,6 +539,8 @@ jobs:
                   not report["external_requests_blocked"]
                   and not report["external_links"]
                   and not report["api_requests_observed"]
+                  and not report["out_of_scope_requests_blocked"]
+                  and report["scope_guard_self_tests_passed"]
               )
 
               runtime_ok = (
