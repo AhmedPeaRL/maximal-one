@@ -122,6 +122,34 @@ class WdcSilsoAcquisitionTests(unittest.TestCase):
                         target,
                     )
 
+
+    def test_atomic_write_does_not_follow_fixed_tmp_symlink_to_analysis_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+
+            analysis = root / "real-data" / "sunspots_full.csv"
+            analysis.parent.mkdir(parents=True)
+            original = b"canonical-data-must-remain-unchanged\n"
+            analysis.write_bytes(original)
+
+            output = (
+                root
+                / "real-data"
+                / "source-snapshots"
+                / "wdc_silso"
+                / "SN_m_tot_V2.0.csv"
+            )
+            output.parent.mkdir(parents=True)
+
+            fixed_tmp = output.with_name(output.name + ".tmp")
+            fixed_tmp.symlink_to(analysis)
+
+            with patch.object(wdc, "ANALYSIS_FILE", analysis):
+                wdc.atomic_write(output, b"safe-source-snapshot\n")
+
+            self.assertEqual(analysis.read_bytes(), original)
+            self.assertEqual(output.read_bytes(), b"safe-source-snapshot\n")
+
     
     def test_main_fails_closed_on_prefix_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
