@@ -1,0 +1,35 @@
+name: Primary Sunspot Overwrite Safety Review
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  overwrite-safety:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify canonical dataset exists and record its checksum
+        id: before
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s real-data/sunspots_full.csv
+          sha256sum real-data/sunspots_full.csv | awk '{print $1}' > /tmp/sunspots_before.sha256
+
+      - name: Run synthetic-generator isolation tests
+        run: python3 -m unittest discover -s tests -p 'test_generate_real_dataset_isolation.py' -v
+
+      - name: Verify canonical dataset was not modified
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum real-data/sunspots_full.csv | awk '{print $1}' > /tmp/sunspots_after.sha256
+          diff -u /tmp/sunspots_before.sha256 /tmp/sunspots_after.sha256
+          echo "Canonical sunspot dataset unchanged: PASS"
