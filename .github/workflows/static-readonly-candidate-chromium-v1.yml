@@ -136,6 +136,33 @@ jobs:
 
               return relative if relative in ALLOWED_FILES else None
 
+          def safe_allowed_file(value):
+              relative = allowed_relative_path(value)
+
+              if relative is None:
+                  return None
+
+              candidate = ROOT / relative
+
+              current = ROOT
+
+              for part in Path(relative).parts:
+                  current = current / part
+
+                  if current.is_symlink():
+                      return None
+
+              try:
+                  resolved = candidate.resolve(strict=True)
+                  resolved.relative_to(ROOT)
+              except (OSError, RuntimeError, ValueError):
+                  return None
+
+              if not resolved.is_file():
+                  return None
+
+              return resolved
+          
           def run_scope_guard_self_tests():
               cases = [
                   (PREFIX + "/", "index.html"),
@@ -175,6 +202,11 @@ jobs:
                   ("GET", PREFIX + "/%2e%2e/.git/config", 403),
                   ("GET", PREFIX + "/index.html?probe=1", 403),
                   ("GET", "/outside/index.html", 403),
+
+                  ("POST", PREFIX + "/", 405),
+                  ("PUT", PREFIX + "/", 405),
+                  ("PATCH", PREFIX + "/", 405),
+                  ("DELETE", PREFIX + "/", 405),
               ]
 
               results = []
@@ -187,7 +219,7 @@ jobs:
                   )
 
                   try:
-                      connection.request(method, path)
+                      connection.request(method, path, body=b"")
                       response = connection.getresponse()
                       response.read()
                       actual_status = response.status
@@ -223,21 +255,25 @@ jobs:
                   pass
 
               def translate_path(self, path):
-                  relative = allowed_relative_path(path)
-                  if relative is None:
+                  resolved = safe_allowed_file(path)
+
+                  if resolved is None:
                       return str(ROOT / "__hcm_blocked_resource__")
-                  return str(ROOT / relative)
+
+                  return str(resolved)
 
               def do_GET(self):
-                  if allowed_relative_path(self.path) is None:
-                      self.send_error(403, "Out-of-scope static path")
+                  if safe_allowed_file(self.path) is None:
+                      self.send_error(403, "Out-of-scope or unsafe file path")
                       return
+
                   super().do_GET()
 
               def do_HEAD(self):
-                  if allowed_relative_path(self.path) is None:
-                      self.send_error(403, "Out-of-scope static path")
+                  if safe_allowed_file(self.path) is None:
+                      self.send_error(403, "Out-of-scope or unsafe file path")
                       return
+
                   super().do_HEAD()
 
               def reject_mutation(self, method):
