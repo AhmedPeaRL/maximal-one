@@ -1,6 +1,13 @@
 name: WDC-SILSO Source Acquisition and Comparison
 
 on:
+  push:
+    branches:
+      - review/hcm-pages-002-checkout-pin-clean-20261226
+    paths:
+      - "scripts/acquire_wdc_silso_source.py"
+      - "tests/test_wdc_silso_acquisition.py"
+      - ".github/workflows/wdc-silso-source-audit-v1.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,15 +23,65 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download and compare official WDC-SILSO files
+      - name: Run offline acquisition contract tests
+        run: python3 -m unittest discover -s tests -p 'test_wdc_silso_acquisition.py' -v
+
+      - name: Download and compare official WDC-SILSO monthly source
         id: audit
         run: python3 scripts/acquire_wdc_silso_source.py
 
       - name: Upload raw source and comparison report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: wdc-silso-source-audit-${{ github.run_id }}
           path: real-data/source-snapshots/wdc_silso/
           if-no-files-found: warn
           retention-days: 90
+
+      - name: Enforce successful full-prefix comparison
+        if: always()
+        shell: bash
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+        run: |
+          set -euo pipefail
+          if [[ "$AUDIT_OUTCOME" != "success" ]]; then
+            echo "WDC-SILSO acquisition/comparison failed; inspect the uploaded evidence."
+            exit 1
+          fi
+          test -s real-data/source-snapshots/wdc_silso/comparison_report.json
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          report_path = Path("real-data/source-snapshots/wdc_silso/comparison_report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+
+          if report.get("schema") != "HCM_WDC_SILSO_MONTHLY_SOURCE_AUDIT_V1":
+              raise SystemExit("BLOCKED: unexpected report schema")
+          if report.get("status") != "PASS":
+              raise SystemExit("BLOCKED: source audit status is not PASS")
+          if report.get("prefix_match") is not True:
+              raise SystemExit("BLOCKED: full current-file prefix comparison did not pass")
+          if report.get("sequence_checks_passed") is not True:
+              raise SystemExit("BLOCKED: chronological/duplicate/gap checks did not pass")
+          if report.get("analysis_file_modified") is not False:
+              raise SystemExit("BLOCKED: analysis file modification flag is not false")
+          if report.get("source_url") != "https://www.sidc.be/SILSO/DATA/SN_m_tot_V2.0.csv":
+              raise SystemExit("BLOCKED: unexpected source URL")
+
+          raw_relative = report.get("raw_source_file")
+          expected_hash = report.get("raw_source_sha256")
+          if not raw_relative or not expected_hash:
+              raise SystemExit("BLOCKED: raw source path/hash missing")
+          raw_path = Path(raw_relative)
+          if not raw_path.is_file():
+              raise SystemExit("BLOCKED: raw source snapshot is missing")
+          actual_hash = hashlib.sha256(raw_path.read_bytes()).hexdigest()
+          if actual_hash != expected_hash:
+              raise SystemExit("BLOCKED: raw source SHA-256 mismatch")
+
+          print("WDC-SILSO monthly source audit: PASS")
+          PY
