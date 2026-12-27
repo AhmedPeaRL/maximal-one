@@ -13,6 +13,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+import tempfile
 from urllib.parse import urlparse
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -47,13 +48,51 @@ def sha256_file(path: Path) -> str | None:
 
 
 def atomic_write(path: Path, data: bytes) -> None:
+    path = Path(path)
+    canonical = ANALYSIS_FILE.resolve(strict=False)
+
+    if path.resolve(strict=False) == canonical:
+        raise RuntimeError(
+            "Refusing to write to the canonical analysis file"
+        )
+
+    if ANALYSIS_FILE.exists() and path.exists():
+        try:
+            if os.path.samefile(path, ANALYSIS_FILE):
+                raise RuntimeError(
+                    "Refusing to overwrite an alias of the canonical analysis file"
+                )
+        except OSError:
+            pass
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    with temporary.open("wb") as stream:
-        stream.write(data)
-        stream.flush()
-        os.fsync(stream.fileno())
-    temporary.replace(path)
+
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=path.parent,
+    )
+    temporary = Path(temporary_name)
+
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+
+        os.replace(temporary, path)
+
+        directory_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+
+    finally:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
 
 
 class SIDCOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
