@@ -4,6 +4,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+import io
 from pathlib import Path
 from unittest.mock import patch
 
@@ -74,6 +75,54 @@ class WdcSilsoAcquisitionTests(unittest.TestCase):
             self.assertFalse(report["analysis_file_modified"])
             self.assertEqual(before, after)
 
+    
+    def test_allows_redirect_to_approved_sidc_https_host(self):
+        handler = wdc.SIDCOnlyRedirectHandler()
+        request = wdc.urllib.request.Request(
+            "https://www.sidc.be/original"
+        )
+
+        redirected = handler.redirect_request(
+            request,
+            io.BytesIO(),
+            302,
+            "Found",
+            {},
+            "https://sidc.be/new",
+        )
+
+        self.assertEqual(
+            redirected.full_url,
+            "https://sidc.be/new",
+        )
+
+    def test_rejects_unsafe_redirect_targets(self):
+        handler = wdc.SIDCOnlyRedirectHandler()
+        request = wdc.urllib.request.Request(
+            "https://www.sidc.be/original"
+        )
+
+        rejected_targets = [
+            "http://www.sidc.be/insecure",
+            "https://evil.example/data.csv",
+            "https://evil.sidc.be/data.csv",
+            "https://www.sidc.be:444/data.csv",
+            "https://user@www.sidc.be/data.csv",
+        ]
+
+        for target in rejected_targets:
+            with self.subTest(target=target):
+                with self.assertRaises(wdc.urllib.error.HTTPError):
+                    handler.redirect_request(
+                        request,
+                        io.BytesIO(),
+                        302,
+                        "Found",
+                        {},
+                        target,
+                    )
+
+    
     def test_main_fails_closed_on_prefix_mismatch(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -98,6 +147,6 @@ class WdcSilsoAcquisitionTests(unittest.TestCase):
             self.assertFalse(report["analysis_file_modified"])
             self.assertEqual(before, after)
 
-
+    
 if __name__ == "__main__":
     unittest.main()
