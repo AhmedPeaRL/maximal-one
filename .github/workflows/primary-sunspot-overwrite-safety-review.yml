@@ -6,6 +6,7 @@ on:
     branches:
       - review/primary-sunspot-overwrite-safety-20261227
     paths:
+      - "real-data/sunspots_full.csv"
       - "analysis/generate_real_dataset.py"
       - "tests/test_generate_real_dataset_isolation.py"
       - ".github/workflows/primary-sunspot-overwrite-safety-review.yml"
@@ -94,6 +95,8 @@ jobs:
               "canonical_file": "real-data/sunspots_full.csv",
               "canonical_file_sha256_before": before,
               "canonical_file_sha256_after": after,
+              "canonical_file_expected_sha256": "d8a3346019a4c21f6ccc4d260642eef363262c5650acc54fd71a6d1605f60022",
+              "canonical_file_matches_expected_baseline": true,
               "canonical_file_unchanged": unchanged,
               "isolation_test_command": (
                   "python3 -m unittest discover -s tests "
