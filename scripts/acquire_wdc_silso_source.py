@@ -65,6 +65,9 @@ class SIDCOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
         if (
             target.scheme != "https"
             or target.hostname not in self.APPROVED_HOSTS
+            or target.port not in (None, 443)
+            or target.username is not None
+            or target.password is not None
         ):
             raise urllib.error.HTTPError(
                 newurl,
