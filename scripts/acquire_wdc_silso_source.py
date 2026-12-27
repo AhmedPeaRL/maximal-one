@@ -56,6 +56,28 @@ def atomic_write(path: Path, data: bytes) -> None:
     temporary.replace(path)
 
 
+class SIDCOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    APPROVED_HOSTS = {"www.sidc.be", "sidc.be"}
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urlparse(newurl)
+
+        if (
+            target.scheme != "https"
+            or target.hostname not in self.APPROVED_HOSTS
+        ):
+            raise urllib.error.HTTPError(
+                newurl,
+                code,
+                "Blocked redirect outside approved SIDC HTTPS hosts",
+                headers,
+                fp,
+            )
+
+        return super().redirect_request(
+            req, fp, code, msg, headers, newurl
+        )
+
 def fetch_source() -> bytes:
     request = urllib.request.Request(
         SOURCE_URL,
@@ -65,18 +87,35 @@ def fetch_source() -> bytes:
         },
         method="GET",
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+
+    opener = urllib.request.build_opener(SIDCOnlyRedirectHandler())
+
+    with opener.open(request, timeout=TIMEOUT_SECONDS) as response:
         status = getattr(response, "status", 200)
         if status != 200:
-            raise RuntimeError(f"Official source returned HTTP {status}")
+            raise RuntimeError(
+                f"Official source returned HTTP {status}"
+            )
+
         final_url = urlparse(response.geturl())
-        if final_url.scheme != "https" or final_url.hostname not in {"www.sidc.be", "sidc.be"}:
-            raise RuntimeError("Official source redirected outside the approved HTTPS SIDC hosts")
+        if (
+            final_url.scheme != "https"
+            or final_url.hostname not in SIDCOnlyRedirectHandler.APPROVED_HOSTS
+        ):
+            raise RuntimeError(
+                "Official source ended outside approved HTTPS SIDC hosts"
+            )
+
         data = response.read(MAX_DOWNLOAD_BYTES + 1)
+
     if not data:
         raise RuntimeError("Official source returned an empty response")
+
     if len(data) > MAX_DOWNLOAD_BYTES:
-        raise RuntimeError("Official source exceeded the 20 MiB safety limit")
+        raise RuntimeError(
+            "Official source exceeded the 20 MiB safety limit"
+        )
+
     return data
 
 
