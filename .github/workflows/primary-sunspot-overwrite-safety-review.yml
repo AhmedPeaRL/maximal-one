@@ -17,26 +17,116 @@ jobs:
   overwrite-safety:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Verify canonical dataset exists and record its checksum
+      - name: Verify canonical dataset and record pre-test checksum
         id: before
         shell: bash
         run: |
           set -euo pipefail
           test -s real-data/sunspots_full.csv
           sha256sum real-data/sunspots_full.csv | awk '{print $1}' > /tmp/sunspots_before.sha256
+          echo "sha256=$(cat /tmp/sunspots_before.sha256)" >> "$GITHUB_OUTPUT"
 
       - name: Run synthetic-generator isolation tests
-        run: python3 -m unittest discover -s tests -p 'test_generate_real_dataset_isolation.py' -v
+        id: tests
+        run: |
+          python3 -m unittest discover \
+            -s tests \
+            -p 'test_generate_real_dataset_isolation.py' \
+            -v
 
-      - name: Verify canonical dataset was not modified
+      - name: Create structured checksum evidence
+        if: always()
+        env:
+          BEFORE_SHA256: ${{ steps.before.outputs.sha256 }}
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
         shell: bash
         run: |
           set -euo pipefail
-          sha256sum real-data/sunspots_full.csv | awk '{print $1}' > /tmp/sunspots_after.sha256
-          diff -u /tmp/sunspots_before.sha256 /tmp/sunspots_after.sha256
-          echo "Canonical sunspot dataset unchanged: PASS"
+          mkdir -p evidence/primary_sunspot_overwrite_safety
+
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          canonical = Path("real-data/sunspots_full.csv")
+          before = os.environ.get("BEFORE_SHA256") or None
+          test_outcome = os.environ.get("TEST_OUTCOME", "unknown")
+
+          after = None
+          if canonical.is_file():
+              digest = hashlib.sha256()
+              with canonical.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      digest.update(chunk)
+              after = digest.hexdigest()
+
+          unchanged = bool(before and after and before == after)
+          status = (
+              "PASS"
+              if test_outcome == "success" and unchanged
+              else "FAIL"
+          )
+
+          report = {
+              "schema": "HCM_PRIMARY_SUNSPOT_OVERWRITE_SAFETY_V1",
+              "status": status,
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "source_commit": os.environ["GITHUB_SHA"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "workflow_run_id": os.environ["GITHUB_RUN_ID"],
+              "workflow_run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "workflow_run_url": (
+                  os.environ["GITHUB_SERVER_URL"]
+                  + "/"
+                  + os.environ["GITHUB_REPOSITORY"]
+                  + "/actions/runs/"
+                  + os.environ["GITHUB_RUN_ID"]
+              ),
+              "canonical_file": "real-data/sunspots_full.csv",
+              "canonical_file_sha256_before": before,
+              "canonical_file_sha256_after": after,
+              "canonical_file_unchanged": unchanged,
+              "isolation_test_command": (
+                  "python3 -m unittest discover -s tests "
+                  "-p test_generate_real_dataset_isolation.py -v"
+              ),
+              "isolation_test_outcome": test_outcome,
+              "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+              "interpretation": (
+                  "Integrity evidence for the tested workflow run only; "
+                  "not scientific validation or independent review."
+              ),
+          }
+
+          output = Path(
+              "evidence/primary_sunspot_overwrite_safety/"
+              "overwrite_safety_report.json"
+          )
+          output.write_text(
+              json.dumps(report, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+
+          print(json.dumps(report, indent=2))
+
+          if status != "PASS":
+              raise SystemExit("Overwrite-safety evidence did not pass")
+          PY
+
+      - name: Upload structured checksum evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v4.6.2
+        with:
+          name: primary-sunspot-overwrite-safety-${{ github.run_id }}
+          path: evidence/primary_sunspot_overwrite_safety/overwrite_safety_report.json
+          if-no-files-found: error
+          retention-days: 90
