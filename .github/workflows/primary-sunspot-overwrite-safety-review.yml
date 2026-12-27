@@ -59,6 +59,10 @@ jobs:
           from pathlib import Path
 
           canonical = Path("real-data/sunspots_full.csv")
+          expected = (
+              "d8a3346019a4c21f6ccc4d260642eef363262c5650acc54fd71a6d1605f60022"
+          )
+
           before = os.environ.get("BEFORE_SHA256") or None
           test_outcome = os.environ.get("TEST_OUTCOME", "unknown")
 
@@ -70,10 +74,18 @@ jobs:
                       digest.update(chunk)
               after = digest.hexdigest()
 
+          baseline_matches_before = bool(before and before == expected)
+          baseline_matches_after = bool(after and after == expected)
           unchanged = bool(before and after and before == after)
+
           status = (
               "PASS"
-              if test_outcome == "success" and unchanged
+              if (
+                  test_outcome == "success"
+                  and baseline_matches_before
+                  and baseline_matches_after
+                  and unchanged
+              )
               else "FAIL"
           )
 
@@ -93,10 +105,15 @@ jobs:
                   + os.environ["GITHUB_RUN_ID"]
               ),
               "canonical_file": "real-data/sunspots_full.csv",
+              "canonical_file_expected_sha256": expected,
               "canonical_file_sha256_before": before,
               "canonical_file_sha256_after": after,
-              "canonical_file_expected_sha256": "d8a3346019a4c21f6ccc4d260642eef363262c5650acc54fd71a6d1605f60022",
-              "canonical_file_matches_expected_baseline": true,
+              "canonical_file_matches_expected_baseline_before": (
+                  baseline_matches_before
+              ),
+              "canonical_file_matches_expected_baseline_after": (
+                  baseline_matches_after
+              ),
               "canonical_file_unchanged": unchanged,
               "isolation_test_command": (
                   "python3 -m unittest discover -s tests "
@@ -114,6 +131,7 @@ jobs:
               "evidence/primary_sunspot_overwrite_safety/"
               "overwrite_safety_report.json"
           )
+          output.parent.mkdir(parents=True, exist_ok=True)
           output.write_text(
               json.dumps(report, indent=2, sort_keys=True) + "\n",
               encoding="utf-8",
