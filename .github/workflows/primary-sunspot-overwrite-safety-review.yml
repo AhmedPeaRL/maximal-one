@@ -2,6 +2,13 @@ name: Primary Sunspot Overwrite Safety Review
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - review/primary-sunspot-overwrite-safety-20261227
+    paths:
+      - "analysis/generate_real_dataset.py"
+      - "tests/test_generate_real_dataset_isolation.py"
+      - ".github/workflows/primary-sunspot-overwrite-safety-review.yml"
 
 permissions:
   contents: read
