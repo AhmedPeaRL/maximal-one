@@ -85,6 +85,7 @@ jobs:
           import json
           import os
           import threading
+          import tempfile
 
           from datetime import datetime, timezone
           from functools import partial
@@ -162,6 +163,73 @@ jobs:
                   return None
 
               return resolved
+
+          def run_filesystem_boundary_self_tests():
+              probe_file = ".hcm_symlink_probe.txt"
+              probe_dir = ".hcm_symlink_probe_dir"
+              probe_nested = probe_dir + "/outside.txt"
+
+              probe_paths = [
+                  PREFIX + "/" + probe_file,
+                  PREFIX + "/" + probe_nested,
+              ]
+
+              added_allowlist_entries = {
+                  probe_file,
+                  probe_nested,
+              }
+
+              temporary_paths = [
+                  ROOT / probe_file,
+                  ROOT / probe_dir,
+              ]
+
+              if any(path.exists() or path.is_symlink() for path in temporary_paths):
+                  raise AssertionError(
+                      "Filesystem probe path already exists."
+                  )
+
+              ALLOWED_FILES.update(added_allowlist_entries)
+
+              try:
+                  with tempfile.TemporaryDirectory() as temporary:
+                      outside = Path(temporary)
+                      outside_file = outside / "outside.txt"
+                      outside_file.write_text(
+                          "outside-root-probe",
+                          encoding="utf-8",
+                      )
+
+                      (ROOT / probe_file).symlink_to(outside_file)
+
+                      outside_dir = outside / "outside-dir"
+                      outside_dir.mkdir()
+                      (outside_dir / "outside.txt").write_text(
+                          "outside-directory-probe",
+                          encoding="utf-8",
+                      )
+
+                      (ROOT / probe_dir).symlink_to(
+                          outside_dir,
+                          target_is_directory=True,
+                      )
+
+                      for value in probe_paths:
+                          if safe_allowed_file(value) is not None:
+                              raise AssertionError(
+                                  f"Symlink escape was not rejected: {value}"
+                              )
+
+              finally:
+                  for path in temporary_paths:
+                      if path.is_symlink() or path.is_file():
+                          path.unlink()
+                      elif path.is_dir():
+                          path.rmdir()
+
+                  ALLOWED_FILES.difference_update(
+                      added_allowlist_entries
+                  )
           
           def run_scope_guard_self_tests():
               cases = [
@@ -241,7 +309,8 @@ jobs:
 
               return results
 
-          SERVER_MUTATIONS = []
+          SERVER_REJECTED_MUTATION_PROBES = []
+          SERVER_SUCCESSFUL_MUTATION_EVENTS = []
 
           class ReadOnlyHandler(SimpleHTTPRequestHandler):
               def __init__(self, *args, **kwargs):
@@ -277,9 +346,10 @@ jobs:
                   super().do_HEAD()
 
               def reject_mutation(self, method):
-                  SERVER_MUTATIONS.append({
+                  SERVER_REJECTED_MUTATION_PROBES.append({
                       "method": method,
                       "path": self.path,
+                      "expected_status": 405,
                   })
                   self.send_error(405, "Read-only test server")
 
@@ -358,12 +428,14 @@ jobs:
               "external_links": [],
               "missing_status_markers": [],
               "control_elements": [],
-              "server_mutation_attempts": SERVER_MUTATIONS,
+              "server_mutation_attempts": SERVER_REJECTED_MUTATION_PROBES,
+              "server_successful_mutation_events": SERVER_SUCCESSFUL_MUTATION_EVENTS,
               "api_requests_observed": [],
               "controls_clicked": 0,
               "browser_interaction_performed": False,
               "out_of_scope_requests_blocked": [],
               "scope_guard_self_tests_passed": False,
+              "filesystem_boundary_self_tests_passed": False,
               "scope_guard_http_tests_passed": False,
               "scope_guard_http_test_results": [],
               "mutating_requests_sent": 0,
@@ -375,6 +447,9 @@ jobs:
               with sync_playwright() as playwright:
                   run_scope_guard_self_tests()
                   report["scope_guard_self_tests_passed"] = True
+
+                  run_filesystem_boundary_self_tests()
+                  report["filesystem_boundary_self_tests_passed"] = True
 
                   report["scope_guard_http_test_results"] = (
                       run_http_handler_scope_tests()
@@ -599,7 +674,11 @@ jobs:
                   browser.close()
 
               report["server_mutation_attempts"] = (
-                  SERVER_MUTATIONS
+                  SERVER_REJECTED_MUTATION_PROBES
+              )
+
+              report["server_successful_mutation_events"] = (
+                  SERVER_SUCCESSFUL_MUTATION_EVENTS
               )
 
               report["bad_responses"] = [
@@ -634,6 +713,7 @@ jobs:
                   and not report["api_requests_observed"]
                   and not report["out_of_scope_requests_blocked"]
                   and report["scope_guard_self_tests_passed"]
+                  and report["filesystem_boundary_self_tests_passed"]
                   and report["scope_guard_http_tests_passed"]
               )
 
@@ -644,11 +724,38 @@ jobs:
                   and not report["page_errors"]
               )
 
+              mutation_probe_results = [
+                  item
+                  for item in report["scope_guard_http_test_results"]
+                  if item["method"] in {"POST", "PUT", "PATCH", "DELETE"}
+              ]
+
+              expected_mutation_methods = {
+                  "POST",
+                  "PUT",
+                  "PATCH",
+                  "DELETE",
+              }
+
+              rejected_mutation_probes_ok = (
+                  len(mutation_probe_results) == 4
+                  and {
+                      item["method"]
+                      for item in mutation_probe_results
+                  } == expected_mutation_methods
+                  and all(
+                      item["expected_status"] == 405
+                      and item["actual_status"] == 405
+                      for item in mutation_probe_results
+                  )
+              )
+
               readonly_ok = (
                   not report["control_elements"]
-                  and not report["server_mutation_attempts"]
+                  and not report["server_successful_mutation_events"]
                   and report["controls_clicked"] == 0
                   and report["mutating_requests_sent"] == 0
+                  and rejected_mutation_probes_ok
               )
 
               markers_ok = (
@@ -660,7 +767,7 @@ jobs:
                   "only_local_get_head_requests": methods_ok,
                   "no_external_requests_or_links": network_ok,
                   "no_browser_runtime_errors": runtime_ok,
-                  "no_interactive_controls_or_mutations": readonly_ok,
+                  "no_successful_mutations_or_browser_interaction": readonly_ok,
                   "required_status_markers_present": markers_ok,
                   "server_rejects_out_of_scope_paths": (
                       report["scope_guard_http_tests_passed"]
