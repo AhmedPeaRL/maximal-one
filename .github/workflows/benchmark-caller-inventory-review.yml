@@ -1,0 +1,51 @@
+name: Benchmark Caller Inventory Review
+
+on:
+  push:
+    branches:
+      - review/benchmark-evidence-quarantine-20261228
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-caller-inventory-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact commit identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Verified commit: $GITHUB_SHA"
+
+      - name: Run inventory unit tests
+        run: |
+          python3 -m unittest discover \
+            -s tests \
+            -p 'test_benchmark_caller_inventory.py' \
+            -v
+
+      - name: Generate static caller inventory
+        run: python3 scripts/benchmark_caller_inventory.py
+
+      - name: Upload exact-commit inventory
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: benchmark-caller-inventory-${{ github.sha }}
+          path: artifacts/benchmark_caller_inventory.json
+          if-no-files-found: warn
+          retention-days: 30
