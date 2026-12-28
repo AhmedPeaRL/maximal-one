@@ -80,6 +80,30 @@ class BenchmarkCallerInventoryV2Tests(unittest.TestCase):
             "broken.py",
         )
         self.assertEqual(error["reason"], "syntax_error")
+  
+    def test_relative_from_import(self):
+        source = "from . import real_lorenz_benchmark\n"
+        matches, unresolved, error = scan_python_source(
+            source, "analysis/caller.py"
+        )
+        self.assertTrue(
+            any(x["kind"] == "static_from_import" for x in matches)
+        )
+        self.assertFalse(unresolved)
+        self.assertIsNone(error)
+
+    def test_mixed_dynamic_subprocess_command_is_reported(self):
+        source = (
+            "import subprocess\n"
+            "subprocess.run(['python', script_path])\n"
+        )
+        matches, unresolved, error = scan_python_source(
+            source, "caller.py"
+        )
+        self.assertTrue(
+            any(x["kind"] == "dynamic_process_command" for x in unresolved)
+        )
+        self.assertIsNone(error)
 
     def test_workflow_text_reference(self):
         matches = scan_text_references(
