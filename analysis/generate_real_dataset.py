@@ -16,6 +16,7 @@ import math
 import os
 import re
 import shutil
+import stat
 import tempfile
 import uuid
 from pathlib import Path
@@ -28,6 +29,18 @@ DATA_FILENAME = "lorenz_x.csv"
 PROVENANCE_FILENAME = "lorenz_x.provenance.json"
 GENERATION_MANIFEST_FILENAME = "generation.json"
 CURRENT_POINTER_FILENAME = "current.json"
+
+
+class PublicationDurabilityUnconfirmed(RuntimeError):
+    """The new pointer is visible, but its directory entry was not fsynced."""
+
+    def __init__(self, generation_id: str, pointer_path: Path):
+        self.generation_id = generation_id
+        self.pointer_path = pointer_path
+        super().__init__(
+            "Generation pointer is visible, but directory durability is "
+            f"unconfirmed for generation {generation_id}: {pointer_path}"
+        )
 
 
 def _sha256(payload: bytes) -> str:
@@ -51,8 +64,14 @@ def _write_fsynced(path: Path, payload: bytes) -> None:
 
 
 def generate_lorenz(n: int = 2000, dt: float = 0.01) -> list[float]:
-    if n < 2:
-        raise ValueError("n must be at least 2")
+    if isinstance(n, bool) or not isinstance(n, int) or n < 2:
+        raise ValueError("n must be an integer of at least 2")
+    if isinstance(dt, bool) or not isinstance(dt, (int, float)):
+        raise ValueError("dt must be a finite positive number")
+    try:
+        dt = float(dt)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError("dt must be a finite positive number") from exc
     if not math.isfinite(dt) or dt <= 0:
         raise ValueError("dt must be a finite positive number")
 
@@ -111,9 +130,41 @@ def _assert_not_canonical_alias(path: Path, canonical: Path) -> None:
 
 
 def _ensure_real_directory(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True)
-    if path.is_symlink() or not path.is_dir():
-        raise RuntimeError(f"Output directory is not a real directory: {path}")
+    """Create a directory tree while rejecting symlinks in every component.
+
+    This is a component-by-component check, not a race-free defense against a
+    hostile process concurrently replacing path components.
+    """
+    path = Path(os.path.abspath(path))
+    current = Path(path.anchor)
+    for component in path.parts[1:]:
+        current = current / component
+        try:
+            current.mkdir()
+        except FileExistsError:
+            pass
+        except OSError as exc:
+            raise RuntimeError(f"Cannot safely create output directory: {current}") from exc
+        try:
+            mode = current.lstat().st_mode
+        except OSError as exc:
+            raise RuntimeError(f"Cannot inspect output directory component: {current}") from exc
+        if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+            raise RuntimeError(f"Output path contains a symlink or non-directory: {current}")
+
+
+def _assert_real_directory_path(path: Path) -> None:
+    """Reject missing, symlinked, or non-directory components in an existing path."""
+    path = Path(os.path.abspath(path))
+    current = Path(path.anchor)
+    for component in path.parts[1:]:
+        current = current / component
+        try:
+            mode = current.lstat().st_mode
+        except OSError as exc:
+            raise RuntimeError(f"Cannot inspect directory path component: {current}") from exc
+        if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
+            raise RuntimeError(f"Directory path contains a symlink or non-directory: {current}")
 
 
 def _publish_generation(output_dir: Path, data_bytes: bytes, provenance_base: dict[str, Any]) -> dict[str, Any]:
@@ -133,7 +184,6 @@ def _publish_generation(output_dir: Path, data_bytes: bytes, provenance_base: di
     generation_id = uuid.uuid4().hex
     staging_dir = Path(tempfile.mkdtemp(prefix=".staging-", dir=generations_dir))
     final_dir = generations_dir / generation_id
-    published = False
     try:
         _assert_not_canonical_alias(output_dir / CURRENT_POINTER_FILENAME, canonical)
         provenance = dict(provenance_base)
@@ -162,7 +212,6 @@ def _publish_generation(output_dir: Path, data_bytes: bytes, provenance_base: di
 
         # Atomic directory rename on the same filesystem; target is unique.
         os.rename(staging_dir, final_dir)
-        published = True
         _fsync_directory(generations_dir)
 
         pointer = {
@@ -183,7 +232,12 @@ def _publish_generation(output_dir: Path, data_bytes: bytes, provenance_base: di
                 os.fsync(stream.fileno())
             _assert_not_canonical_alias(output_dir / CURRENT_POINTER_FILENAME, canonical)
             os.replace(temporary_pointer, output_dir / CURRENT_POINTER_FILENAME)
-            _fsync_directory(output_dir)
+            try:
+                _fsync_directory(output_dir)
+            except OSError as exc:
+                raise PublicationDurabilityUnconfirmed(
+                    generation_id, output_dir / CURRENT_POINTER_FILENAME
+                ) from exc
         finally:
             try:
                 temporary_pointer.unlink()
@@ -206,21 +260,33 @@ def _publish_generation(output_dir: Path, data_bytes: bytes, provenance_base: di
         # orphan; never delete a generation that may already be referenced.
 
 
-def read_current_generation(output_dir: Path | str) -> dict[str, Any]:
-    """Resolve and verify the current generation before returning its paths."""
-    output_dir = Path(output_dir)
-    if output_dir.is_symlink() or not output_dir.is_dir():
-        raise RuntimeError("Synthetic output directory is missing or is not a real directory")
-    generations_dir = output_dir / "generations"
-    if generations_dir.is_symlink() or not generations_dir.is_dir():
-        raise RuntimeError("Generation directory is missing or is not a real directory")
-    pointer_path = output_dir / CURRENT_POINTER_FILENAME
-    if pointer_path.is_symlink():
-        raise RuntimeError("Current-generation pointer must not be a symlink")
+def _load_json_object(payload: bytes, description: str) -> dict[str, Any]:
     try:
-        pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise RuntimeError("Current-generation pointer is missing or invalid") from exc
+        value = json.loads(payload)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"{description} is invalid JSON") from exc
+    if not isinstance(value, dict):
+        raise RuntimeError(f"{description} must be a JSON object")
+    return value
+
+
+def read_current_generation(output_dir: Path | str) -> dict[str, Any]:
+    """Resolve and verify pointer, manifest, payload, and provenance identity."""
+    output_dir = Path(output_dir)
+    _assert_real_directory_path(output_dir)
+    generations_dir = output_dir / "generations"
+    _assert_real_directory_path(generations_dir)
+
+    pointer_path = output_dir / CURRENT_POINTER_FILENAME
+    if pointer_path.is_symlink() or not pointer_path.is_file():
+        raise RuntimeError("Current-generation pointer is missing or is not a regular file")
+    try:
+        pointer_bytes = pointer_path.read_bytes()
+    except OSError as exc:
+        raise RuntimeError("Current-generation pointer is unavailable") from exc
+    pointer = _load_json_object(pointer_bytes, "Current-generation pointer")
+    if pointer.get("schema") != "HCM_SYNTHETIC_LORENZ_CURRENT_POINTER_V1":
+        raise RuntimeError("Current-generation pointer schema is unsupported")
 
     generation_id = pointer.get("generation_id")
     if not isinstance(generation_id, str) or not re.fullmatch(r"[0-9a-f]{32}", generation_id):
@@ -228,10 +294,12 @@ def read_current_generation(output_dir: Path | str) -> dict[str, Any]:
     expected_manifest_path = f"generations/{generation_id}/{GENERATION_MANIFEST_FILENAME}"
     if pointer.get("manifest_file") != expected_manifest_path:
         raise RuntimeError("Current-generation pointer contains an unexpected manifest path")
+    pointer_manifest_hash = pointer.get("manifest_sha256")
+    if not isinstance(pointer_manifest_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", pointer_manifest_hash):
+        raise RuntimeError("Current-generation pointer contains an invalid manifest checksum")
 
     generation_dir = generations_dir / generation_id
-    if generation_dir.is_symlink() or not generation_dir.is_dir():
-        raise RuntimeError("Current generation directory is missing or is not a real directory")
+    _assert_real_directory_path(generation_dir)
     manifest_path = generation_dir / GENERATION_MANIFEST_FILENAME
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise RuntimeError("Current generation manifest is missing or is not a regular file")
@@ -239,17 +307,21 @@ def read_current_generation(output_dir: Path | str) -> dict[str, Any]:
         manifest_bytes = manifest_path.read_bytes()
     except OSError as exc:
         raise RuntimeError("Current generation manifest is unavailable") from exc
-    if _sha256(manifest_bytes) != pointer.get("manifest_sha256"):
+    if _sha256(manifest_bytes) != pointer_manifest_hash:
         raise RuntimeError("Current generation manifest checksum mismatch")
-
-    try:
-        manifest = json.loads(manifest_bytes)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("Current generation manifest is invalid JSON") from exc
+    manifest = _load_json_object(manifest_bytes, "Current generation manifest")
+    if manifest.get("schema") != "HCM_SYNTHETIC_LORENZ_GENERATION_MANIFEST_V1":
+        raise RuntimeError("Current generation manifest schema is unsupported")
     if manifest.get("generation_id") != generation_id:
         raise RuntimeError("Generation identity mismatch")
     if manifest.get("data_file") != DATA_FILENAME or manifest.get("provenance_file") != PROVENANCE_FILENAME:
         raise RuntimeError("Generation manifest contains unexpected file names")
+
+    data_hash = manifest.get("data_sha256")
+    provenance_hash = manifest.get("provenance_sha256")
+    for label, value in (("data", data_hash), ("provenance", provenance_hash)):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise RuntimeError(f"Generation manifest contains an invalid {label} checksum")
 
     data_path = generation_dir / DATA_FILENAME
     provenance_path = generation_dir / PROVENANCE_FILENAME
@@ -261,10 +333,22 @@ def read_current_generation(output_dir: Path | str) -> dict[str, Any]:
         provenance_bytes = provenance_path.read_bytes()
     except OSError as exc:
         raise RuntimeError("Current generation payload is incomplete") from exc
-    if _sha256(data_bytes) != manifest.get("data_sha256"):
+    if _sha256(data_bytes) != data_hash:
         raise RuntimeError("Current generation data checksum mismatch")
-    if _sha256(provenance_bytes) != manifest.get("provenance_sha256"):
+    if _sha256(provenance_bytes) != provenance_hash:
         raise RuntimeError("Current generation provenance checksum mismatch")
+
+    provenance = _load_json_object(provenance_bytes, "Current generation provenance")
+    if provenance.get("schema") != "HCM_SYNTHETIC_LORENZ_DATASET_PROVENANCE_V2":
+        raise RuntimeError("Current generation provenance schema is unsupported")
+    if provenance.get("generation_id") != generation_id:
+        raise RuntimeError("Provenance generation identity mismatch")
+    if provenance.get("data_file") != DATA_FILENAME:
+        raise RuntimeError("Provenance contains an unexpected data filename")
+    if provenance.get("data_sha256") != data_hash:
+        raise RuntimeError("Provenance data checksum does not match generation manifest")
+    if provenance.get("canonical_sunspot_file_modified") is not False:
+        raise RuntimeError("Provenance does not affirm canonical dataset preservation")
 
     return {
         "generation_id": generation_id,
@@ -274,7 +358,7 @@ def read_current_generation(output_dir: Path | str) -> dict[str, Any]:
         "manifest_file": manifest_path,
         "current_pointer": pointer_path,
         "manifest": manifest,
-        "provenance": json.loads(provenance_bytes),
+        "provenance": provenance,
     }
 
 

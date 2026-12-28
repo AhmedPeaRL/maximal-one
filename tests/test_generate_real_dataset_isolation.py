@@ -157,6 +157,8 @@ class SyntheticGeneratorIsolationTests(unittest.TestCase):
             output_dir = root / "real-data" / "synthetic"
             output_dir.mkdir(parents=True)
             pointer = output_dir / "current.json"
+            if not hasattr(os, "link"):
+                self.skipTest("This Python platform does not expose os.link")
             try:
                 os.link(canonical, pointer)
             except OSError as exc:
@@ -177,7 +179,7 @@ class SyntheticGeneratorIsolationTests(unittest.TestCase):
             external.mkdir()
             generation.rename(root / "saved-generation")
             generation.symlink_to(external, target_is_directory=True)
-            with self.assertRaisesRegex(RuntimeError, "not a real directory"):
+            with self.assertRaisesRegex(RuntimeError, "symlink or non-directory"):
                 MODULE.read_current_generation(root / "real-data" / "synthetic")
 
     def test_generator_rejects_invalid_parameters(self):
@@ -186,6 +188,103 @@ class SyntheticGeneratorIsolationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.generate_lorenz(n=10, dt=0)
 
+
+    def test_reader_rejects_non_object_pointer_json(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            canonical, _ = self._make_canonical(root)
+            result = self._run_main(root, canonical)
+            result["current_pointer"].write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "must be a JSON object"):
+                MODULE.read_current_generation(root / "real-data" / "synthetic")
+
+    def test_reader_rejects_non_object_manifest_json(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            canonical, _ = self._make_canonical(root)
+            result = self._run_main(root, canonical)
+            manifest_path = result["manifest_file"]
+            manifest_path.write_text("[]", encoding="utf-8")
+            pointer = json.loads(result["current_pointer"].read_text(encoding="utf-8"))
+            pointer["manifest_sha256"] = MODULE._sha256(manifest_path.read_bytes())
+            result["current_pointer"].write_text(json.dumps(pointer), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "must be a JSON object"):
+                MODULE.read_current_generation(root / "real-data" / "synthetic")
+
+    def test_reader_rejects_provenance_identity_mismatch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            canonical, _ = self._make_canonical(root)
+            result = self._run_main(root, canonical)
+            provenance_path = result["provenance_file"]
+            provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+            provenance["generation_id"] = "0" * 32
+            provenance_bytes = (json.dumps(provenance, indent=2, sort_keys=True) + "\n").encode("utf-8")
+            provenance_path.write_bytes(provenance_bytes)
+            manifest_path = result["manifest_file"]
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["provenance_sha256"] = MODULE._sha256(provenance_bytes)
+            manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+            manifest_path.write_bytes(manifest_bytes)
+            pointer = json.loads(result["current_pointer"].read_text(encoding="utf-8"))
+            pointer["manifest_sha256"] = MODULE._sha256(manifest_bytes)
+            result["current_pointer"].write_text(json.dumps(pointer), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "Provenance generation identity mismatch"):
+                MODULE.read_current_generation(root / "real-data" / "synthetic")
+
+    def test_directory_fsync_failure_reports_visible_pointer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            canonical, original = self._make_canonical(root)
+            first = self._run_main(root, canonical)
+            real_fsync = MODULE._fsync_directory
+            calls = 0
+
+            def fail_after_pointer_replace(directory):
+                nonlocal calls
+                calls += 1
+                if calls == 3:
+                    raise OSError("injected output directory fsync failure")
+                return real_fsync(directory)
+
+            with patch.object(MODULE, "CANONICAL_SUNSPOT_FILE", canonical):
+                with patch.object(MODULE, "_fsync_directory", side_effect=fail_after_pointer_replace):
+                    with self.assertRaises(MODULE.PublicationDurabilityUnconfirmed) as caught:
+                        MODULE.main(output_dir=root / "real-data" / "synthetic", n=96)
+
+            self.assertTrue(caught.exception.pointer_path.is_file())
+            current = MODULE.read_current_generation(root / "real-data" / "synthetic")
+            self.assertNotEqual(current["generation_id"], first["generation_id"])
+            self.assertEqual(canonical.read_bytes(), original)
+
+    def test_generator_rejects_boolean_and_non_numeric_parameters(self):
+        for invalid_n in (True, 2.5, "10"):
+            with self.subTest(n=invalid_n):
+                with self.assertRaises(ValueError):
+                    MODULE.generate_lorenz(n=invalid_n)
+        for invalid_dt in (True, "0.01", float("nan"), float("inf"), -0.1):
+            with self.subTest(dt=invalid_dt):
+                with self.assertRaises(ValueError):
+                    MODULE.generate_lorenz(n=10, dt=invalid_dt)
+
+    def test_generator_rejects_symlinked_ancestor_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            canonical, original = self._make_canonical(root / "real-root")
+            alias = root / "alias-root"
+            try:
+                alias.symlink_to(root / "real-root", target_is_directory=True)
+            except OSError as exc:
+                self.skipTest(f"Directory symlinks unavailable: {exc}")
+            with patch.object(MODULE, "CANONICAL_SUNSPOT_FILE", canonical):
+                with self.assertRaisesRegex(RuntimeError, "symlink or non-directory"):
+                    MODULE.main(output_dir=alias / "real-data" / "synthetic", n=32)
+            self.assertEqual(canonical.read_bytes(), original)
+
+
+    def test_generator_rejects_finite_dt_that_causes_overflow(self):
+        with self.assertRaisesRegex(RuntimeError, "non-finite value"):
+            MODULE.generate_lorenz(n=10, dt=1e308)
 
 if __name__ == "__main__":
     unittest.main()

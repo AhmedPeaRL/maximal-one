@@ -15,13 +15,17 @@ MAX_FILE_BYTES = 2_000_000
 TOKENS = {
     "generator_module": r"generate_real_dataset",
     "generator_function": r"generate_lorenz",
-    "pair_writer": r"_atomic_write_pair",
+    "generation_publisher": r"_publish_generation",
+    "generation_reader": r"read_current_generation",
+    "current_pointer": r"current\.json",
+    "generation_manifest": r"generation\.json",
     "synthetic_csv": r"lorenz_x\.csv",
     "provenance_json": r"lorenz_x\.provenance\.json",
     "canonical_dataset": r"sunspots_full\.csv",
     "default_output": r"DEFAULT_OUTPUT_DIR",
     "canonical_constant": r"CANONICAL_SUNSPOT_FILE",
 }
+
 
 COMPILED = {
     name: re.compile(pattern, re.IGNORECASE)
