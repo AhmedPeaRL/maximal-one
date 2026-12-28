@@ -76,6 +76,33 @@ def literal_string(node: ast.AST) -> str | None:
     return None
 
 
+def is_static_command(node: ast.AST) -> bool:
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, str)
+    if isinstance(node, (ast.List, ast.Tuple)):
+        return all(
+            isinstance(item, ast.Constant)
+            and isinstance(item.value, str)
+            for item in node.elts
+        )
+    return False
+
+
+def resolve_from_module(relative_path: str, node: ast.ImportFrom) -> str:
+    if node.level == 0:
+        return node.module or ""
+
+    current_module = module_name(relative_path)
+    package_parts = current_module.split(".")[:-1]
+    keep = max(0, len(package_parts) - (node.level - 1))
+    prefix = package_parts[:keep]
+
+    if node.module:
+        prefix.extend(node.module.split("."))
+
+    return ".".join(prefix)
+
+
 def scan_python_source(source: str, relative_path: str):
     matches = []
     unresolved = []
@@ -109,10 +136,11 @@ def scan_python_source(source: str, relative_path: str):
                     add(target, node, "static_import", alias.name)
 
         elif isinstance(node, ast.ImportFrom):
-            base = node.module or ""
+            base = resolve_from_module(relative_path, node)
             target = target_for_value(base)
             if target:
                 add(target, node, "static_from_import", base)
+
             for alias in node.names:
                 combined = f"{base}.{alias.name}" if base else alias.name
                 target = target_for_value(combined)
@@ -171,10 +199,8 @@ def scan_python_source(source: str, relative_path: str):
                     if target:
                         add(target, node, "process_execution_reference", value)
                         found = True
-
-                if not found and first is not None and not isinstance(
-                    first, (ast.Constant, ast.List, ast.Tuple)
-                ):
+                
+                if not found and first is not None and not is_static_command(first):
                     unresolved.append({
                         "path": relative_path,
                         "line": node.lineno,
@@ -222,7 +248,7 @@ def git_output(root: Path, *args: str) -> str:
         capture_output=True,
         text=True,
     )
-    return result.stdout.strip()
+    return result.stdout.rstrip("\n")
 
 
 def main():
