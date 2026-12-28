@@ -1,0 +1,65 @@
+name: Type-I Fail-Closed Contract Review
+
+on:
+  push:
+    branches:
+      - review/type1-fail-closed-test-contract-20261228
+
+permissions:
+  contents: read
+
+concurrency:
+  group: type1-fail-closed-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  contract-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact commit identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Verified commit: $GITHUB_SHA"
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11.15"
+
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --require-hashes -r requirements-lock.txt
+
+      - name: Run fail-closed contract tests
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          set +e
+          python -m unittest discover \
+            -s tests \
+            -p 'test_secondary_acquisition_safety.py' \
+            -v 2>&1 | tee artifacts/type1-fail-closed-contract.log
+          status=${PIPESTATUS[0]}
+          set -e
+          exit "$status"
+
+      - name: Upload exact-commit test log
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: type1-fail-closed-contract-${{ github.sha }}
+          path: artifacts/type1-fail-closed-contract.log
+          if-no-files-found: warn
+          retention-days: 30
