@@ -1,0 +1,56 @@
+name: Benchmark Caller Inventory V2 Review
+
+on:
+  push:
+    branches:
+      - review/benchmark-evidence-quarantine-20261228
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-caller-inventory-v2-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inventory-v2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact commit identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Verified commit: $GITHUB_SHA"
+
+      - name: Run V2 scanner contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover \
+            -s tests \
+            -p 'test_benchmark_caller_inventory_v2.py' \
+            -v
+
+      - name: Generate V2 caller inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/benchmark_caller_inventory_v2.py
+
+      - name: Upload exact-commit V2 inventory
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: benchmark-caller-inventory-v2-${{ github.sha }}
+          path: artifacts/benchmark_caller_inventory_v2.json
+          if-no-files-found: warn
+          retention-days: 30
