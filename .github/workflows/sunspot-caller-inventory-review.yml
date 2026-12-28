@@ -1,0 +1,46 @@
+name: Sunspot Caller Inventory Review
+
+on:
+  push:
+    branches:
+      - review/primary-sunspot-overwrite-safety-20261227
+    paths:
+      - "scripts/sunspot_caller_inventory.py"
+      - ".github/workflows/sunspot-caller-inventory-review.yml"
+      - "analysis/generate_real_dataset.py"
+      - "tests/test_generate_real_dataset_isolation.py"
+      - "real-data/sunspots_full.csv"
+
+permissions:
+  contents: read
+
+jobs:
+  caller-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify exact source identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = \
+            "refs/heads/review/primary-sunspot-overwrite-safety-20261227"
+
+      - name: Run tracked-source occurrence inventory
+        run: python3 scripts/sunspot_caller_inventory.py
+
+      - name: Upload occurrence inventory
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sunspot-caller-inventory-${{ github.run_id }}
+          path: reports/sunspot_caller_inventory.json
+          if-no-files-found: error
+          retention-days: 90
