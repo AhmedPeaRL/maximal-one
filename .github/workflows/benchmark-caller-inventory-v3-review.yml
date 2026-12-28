@@ -1,0 +1,57 @@
+name: Benchmark Caller Inventory V3 Review
+
+on:
+  push:
+    branches:
+      - review/benchmark-evidence-quarantine-20261228
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-caller-inventory-v3-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inventory-v3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact commit identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Verified commit: $GITHUB_SHA"
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.15"
+
+      - name: Run V3 alias-aware contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p 'test_benchmark_caller_inventory_v3.py' -v
+
+      - name: Generate V3 static inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/benchmark_caller_inventory_v3.py
+
+      - name: Upload exact-commit V3 inventory
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: benchmark-caller-inventory-v3-${{ github.sha }}
+          path: artifacts/benchmark_caller_inventory_v3.json
+          if-no-files-found: warn
+          retention-days: 30
