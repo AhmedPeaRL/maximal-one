@@ -50,14 +50,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p artifacts
+          EVIDENCE_DIR="$RUNNER_TEMP/cstar-dgp-preflight"
+          mkdir -p "$EVIDENCE_DIR"
           set +e
           python -m unittest discover \
             -s tests \
             -p 'test_hcm_cstar_dgp_preflight.py' \
-            -v 2>&1 | tee artifacts/cstar-dgp-preflight-test.log
+            -v 2>&1 | tee "$EVIDENCE_DIR/cstar-dgp-preflight-test.log"
           result=${PIPESTATUS[0]}
-          echo "$result" > artifacts/test-exit-code.txt
+          set -e
+          printf '%s\n' "$result" > "$EVIDENCE_DIR/test-exit-code.txt"
           exit "$result"
 
       - name: Upload exact-commit test evidence
@@ -65,6 +67,6 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: cstar-dgp-preflight-${{ github.sha }}
-          path: artifacts/
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/cstar-dgp-preflight/
+          if-no-files-found: error
           retention-days: 30
