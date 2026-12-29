@@ -245,6 +245,47 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
             self.assertTrue(any("START path=a.txt" in item for item in messages))
             self.assertTrue(any("DONE path=a.txt" in item for item in messages))
 
+    def test_elapsed_budget_inside_file_preserves_partial_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.txt").write_text(
+                "ordinary text\n" * 300,
+                encoding="utf-8",
+            )
+
+            class TickClock:
+                def __init__(self):
+                    self.value = 0.0
+
+                def __call__(self):
+                    self.value += 0.01
+                    return self.value
+
+            output = root / "inventory.json"
+
+            payload, code = build_inventory(
+                root,
+                ["a.txt"],
+                head="abc",
+                branch="review/test",
+                max_seconds=0.025,
+                output_path=output,
+                progress=None,
+                clock=TickClock(),
+            )
+
+            self.assertEqual(code, 3)
+            self.assertTrue(output.is_file())
+            self.assertEqual(
+                payload["completeness_status"],
+                "INCOMPLETE_BUDGET_EXHAUSTED",
+            )
+            self.assertEqual(payload["partial_path"], "a.txt")
+            self.assertEqual(payload["partial_line"], 1)
+
+            saved = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(saved, payload)
+            
     def test_all_targets_are_fixed_and_nonempty(self):
         self.assertEqual(len(TARGETS), 6)
         self.assertTrue(all(target.endswith(".py") for target in TARGETS))
