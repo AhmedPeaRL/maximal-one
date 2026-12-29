@@ -268,7 +268,7 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
                 ["a.txt"],
                 head="abc",
                 branch="review/test",
-                max_seconds=0.025,
+                max_seconds=0.015,
                 output_path=output,
                 progress=None,
                 clock=TickClock(),
