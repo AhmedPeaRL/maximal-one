@@ -43,7 +43,7 @@ class HCMCStarDGPPreflightTests(unittest.TestCase):
                 if not observed:
                     self.assertIsNone(x)
 
-    def test_quality_is_separate_from_target_construct(self):
+    def test_quality_metadata_is_channel_aligned_and_bounded(self):
         result = generate_dataset("DGP-1", n_subjects=1, sessions=1, timepoints=2)
         row = result["records"][0]
         self.assertEqual(len(row["Q"]), len(row["X"]))
