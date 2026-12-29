@@ -1,9 +1,12 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 from scripts.benchmark_caller_inventory_v3 import (
+    AliasScanner,
     TARGETS,
     build_inventory,
     scan_python,
@@ -38,6 +41,41 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
         self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
         self.assertFalse(u)
         self.assertIsNone(e)
+
+    def test_alias_resolution_preserves_chains(self):
+        scanner = AliasScanner("fixture.py")
+        scanner.aliases = {
+            "runner": "sp.run",
+            "sp": "subprocess",
+        }
+
+        self.assertEqual(
+            scanner.resolve("runner"),
+            "subprocess.run",
+        )
+
+    def test_datetime_from_import_alias_terminates(self):
+        source = (
+            "from datetime import datetime, timezone\n"
+            "stamp = datetime.now(timezone.utc)\n"
+            "offset = timezone.utc.utcoffset(None)\n"
+        )
+
+        script = (
+            "from scripts.benchmark_caller_inventory_v3 import scan_python\n"
+            f"matches, unresolved, error = scan_python('fixture.py', {source!r})\n"
+            "assert error is None, error\n"
+            "assert not matches, matches\n"
+            "assert not unresolved, unresolved\n"
+        )
+
+        subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+        )
 
     def test_getattr_alias(self):
         m, u, e = self.scan("import subprocess as sp\nrunner = getattr(sp, 'run')\nrunner(['python', 'analysis/real_lorenz_benchmark.py'])\n")
