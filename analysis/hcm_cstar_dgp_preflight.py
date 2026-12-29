@@ -108,6 +108,16 @@ def generate_dataset(
     `missingness` is used only by DGP-9 and accepts mcar, mar, or mnar.
     Returned missing observations are `None`; they are never zero-imputed.
     """
+    for name, value in (
+        ("n_subjects", n_subjects),
+        ("sessions", sessions),
+        ("timepoints", timepoints),
+    ):
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+
+    if isinstance(seed, bool) or not isinstance(seed, int):
+        raise ValueError("seed must be an integer")
     if scenario not in SCENARIOS:
         raise ValueError(f"scenario must be one of {SCENARIOS}")
     if min(n_subjects, sessions, timepoints) < 1:
