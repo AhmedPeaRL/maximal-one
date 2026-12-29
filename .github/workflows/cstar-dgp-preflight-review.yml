@@ -1,0 +1,70 @@
+name: CStar DGP Preflight Review
+
+on:
+  push:
+    branches:
+      - research/cstar-dgp-integration-20261229
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cstar-dgp-preflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact commit identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Verified commit: $GITHUB_SHA"
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11.15"
+
+      - name: Compile preflight modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile \
+            analysis/hcm_cstar_dgp_preflight.py \
+            tests/test_hcm_cstar_dgp_preflight.py
+
+      - name: Run exact-commit regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          set +e
+          python -m unittest discover \
+            -s tests \
+            -p 'test_hcm_cstar_dgp_preflight.py' \
+            -v 2>&1 | tee artifacts/cstar-dgp-preflight-test.log
+          result=${PIPESTATUS[0]}
+          echo "$result" > artifacts/test-exit-code.txt
+          exit "$result"
+
+      - name: Upload exact-commit test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: cstar-dgp-preflight-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
