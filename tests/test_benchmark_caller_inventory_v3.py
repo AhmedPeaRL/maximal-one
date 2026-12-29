@@ -327,6 +327,74 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
     def test_all_targets_are_fixed_and_nonempty(self):
         self.assertEqual(len(TARGETS), 6)
         self.assertTrue(all(target.endswith(".py") for target in TARGETS))
+    
+    def test_keyword_args_preserves_target_and_dynamic_argument(self):
+        source = (
+            "import subprocess\n"
+            "subprocess.run(args=["
+            "'python', "
+            "'analysis/real_lorenz_benchmark.py', "
+            "dynamic_arg\n"
+            "])\n"
+        )
+        matches, unresolved, error = self.scan(source)
+        self.assertIsNone(error)
+        self.assertTrue(any(
+            item["kind"] == "process_execution_reference"
+            for item in matches
+        ))
+        dynamic = next(
+            item for item in unresolved
+            if item["kind"] == "dynamic_process_command"
+        )
+        self.assertEqual(
+            dynamic["dynamic_arguments"],
+            [{"index": 2, "expression_type": "Name"}],
+        )
+
+    def test_keyword_command_dynamic_value_remains_unresolved(self):
+        source = (
+            "import subprocess\n"
+            "subprocess.run(args=make_command())\n"
+        )
+        matches, unresolved, error = self.scan(source)
+        self.assertIsNone(error)
+        self.assertFalse(matches)
+        self.assertTrue(any(
+            item["kind"] == "dynamic_process_command"
+            for item in unresolved
+        ))
+
+    def test_dynamic_shell_mode_remains_unresolved(self):
+        source = (
+            "import subprocess\n"
+            "subprocess.run("
+            "args=['python', 'analysis/real_lorenz_benchmark.py'], "
+            "shell=get_shell_mode()\n"
+            ")\n"
+        )
+        matches, unresolved, error = self.scan(source)
+        self.assertIsNone(error)
+        self.assertTrue(any(
+            item["kind"] == "process_execution_reference"
+            for item in matches
+        ))
+        self.assertTrue(any(
+            item["kind"] == "dynamic_process_shell_mode"
+            for item in unresolved
+        ))
+
+    def test_kwargs_expansion_remains_unresolved(self):
+        source = (
+            "import subprocess\n"
+            "subprocess.run(**options)\n"
+        )
+        matches, unresolved, error = self.scan(source)
+        self.assertIsNone(error)
+        self.assertTrue(any(
+            item["kind"] == "dynamic_process_command"
+            for item in unresolved
+        ))
 
 
 if __name__ == "__main__":
