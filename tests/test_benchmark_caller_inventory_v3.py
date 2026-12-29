@@ -396,6 +396,143 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
             for item in unresolved
         ))
 
+    def test_partial_argv_target_and_dynamic_argument_are_both_reported(self):
+        source = (
+            "import subprocess as sp\n"
+            "mode = choose_mode()\n"
+            "sp.run(['python', 'analysis/real_lorenz_benchmark.py', mode], shell=True)\n"
+        )
+        m, u, e = self.scan(source)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        site = next(x for x in u if x["kind"] == "dynamic_process_command")
+        self.assertEqual(
+            site["dynamic_arguments"],
+            [{"index": 2, "expression_type": "Name"}],
+        )
+        self.assertIsNone(e)
 
+    def test_partial_argv_without_target_remains_unresolved(self):
+        source = (
+            "import subprocess as sp\n"
+            "script_name = choose_script()\n"
+            "sp.run(['python', script_name])\n"
+        )
+        m, u, e = self.scan(source)
+        self.assertFalse(any(x["kind"] == "process_execution_reference" for x in m))
+        self.assertTrue(any(x["kind"] == "dynamic_process_command" for x in u))
+        self.assertIsNone(e)
+
+    def test_sys_executable_and_literal_target_are_both_reported(self):
+        source = (
+            "import subprocess\n"
+            "import sys\n"
+            "subprocess.run([sys.executable, 'analysis/real_lorenz_benchmark.py'])\n"
+        )
+        m, u, e = self.scan(source)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        site = next(x for x in u if x["kind"] == "dynamic_process_command")
+        self.assertEqual(
+            site["dynamic_arguments"],
+            [{"index": 0, "expression_type": "Attribute"}],
+        )
+        self.assertIsNone(e)
+
+    def test_shell_true_dynamic_command_remains_unresolved(self):
+        source = (
+            "import subprocess\n"
+            "command = build_command()\n"
+            "subprocess.run(command, shell=True)\n"
+        )
+        m, u, e = self.scan(source)
+        self.assertTrue(any(x["kind"] == "dynamic_process_command" for x in u))
+        self.assertIsNone(e)
+
+    def test_temporary_path_argument_remains_unresolved(self):
+        source = (
+            "import subprocess\n"
+            "subprocess.run(['python', str(temp_path / 'script.py')])\n"
+        )
+        m, u, e = self.scan(source)
+        site = next(x for x in u if x["kind"] == "dynamic_process_command")
+        self.assertEqual(
+            site["dynamic_arguments"],
+            [{"index": 1, "expression_type": "Call"}],
+        )
+        self.assertIsNone(e)
+
+    def test_inline_c_code_argument_remains_unresolved(self):
+        source = (
+            "import subprocess\n"
+            "import sys\n"
+            "code = build_code()\n"
+            "subprocess.run([sys.executable, '-c', code])\n"
+        )
+        m, u, e = self.scan(source)
+        site = next(x for x in u if x["kind"] == "dynamic_process_command")
+        self.assertEqual(
+            site["dynamic_arguments"],
+            [
+                {"index": 0, "expression_type": "Attribute"},
+                {"index": 2, "expression_type": "Name"},
+            ],
+        )
+        self.assertIsNone(e)
+
+    def test_keyword_args_partial_argv_target_and_dynamic_argument_are_both_reported(self):
+        source = (
+            "import subprocess\n"
+            "mode = choose_mode()\n"
+            "subprocess.run(args=['python', "
+            "'analysis/real_lorenz_benchmark.py', mode])\n"
+        )
+        matches, unresolved, error = self.scan(source)
+
+        self.assertTrue(
+            any(x["kind"] == "process_execution_reference" for x in matches)
+        )
+        site = next(
+            x for x in unresolved
+            if x["kind"] == "dynamic_process_command"
+        )
+        self.assertEqual(
+            site["dynamic_arguments"],
+            [{"index": 2, "expression_type": "Name"}],
+        )
+        self.assertIsNone(error)
+
+    def test_dynamic_shell_mode_is_reported(self):
+        source = (
+            "import subprocess\n"
+            "use_shell = choose_shell_mode()\n"
+            "subprocess.run("
+            "args=['python', 'analysis/real_lorenz_benchmark.py'], "
+            "shell=use_shell)\n"
+        )
+        matches, unresolved, error = self.scan(source)
+
+        self.assertTrue(
+            any(x["kind"] == "process_execution_reference" for x in matches)
+        )
+        self.assertTrue(
+            any(x["kind"] == "dynamic_process_shell_mode" for x in unresolved)
+        )
+        self.assertFalse(
+            any(x["kind"] == "dynamic_process_command" for x in unresolved)
+        )
+        self.assertIsNone(error)
+        
+    def test_variadic_argv_expansion_remains_unresolved(self):
+        source = (
+            "import subprocess\n"
+            "subprocess.run(['git', *args])\n"
+        )
+        m, u, e = self.scan(source)
+        site = next(x for x in u if x["kind"] == "dynamic_process_command")
+        self.assertEqual(
+            site["dynamic_arguments"],
+            [{"index": 1, "expression_type": "Starred"}],
+        )
+        self.assertIsNone(e)
+         
 if __name__ == "__main__":
     unittest.main()
