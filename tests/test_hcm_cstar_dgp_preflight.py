@@ -1,6 +1,7 @@
+import math
 import unittest
 
-from analysis.hcm_cstar_dgp_preflight import SCENARIOS, generate_dataset
+from analysis.hcm_cstar_dgp_preflight import CHANNELS, SCENARIOS, generate_dataset
 
 
 class HCMCStarDGPPreflightTests(unittest.TestCase):
@@ -44,10 +45,32 @@ class HCMCStarDGPPreflightTests(unittest.TestCase):
                     self.assertIsNone(x)
 
     def test_quality_metadata_is_channel_aligned_and_bounded(self):
-        result = generate_dataset("DGP-1", n_subjects=1, sessions=1, timepoints=2)
-        row = result["records"][0]
-        self.assertEqual(len(row["Q"]), len(row["X"]))
-        self.assertNotIn("Q", ("E_truth", "I_truth", "D_truth"))
+        result = generate_dataset(
+            "DGP-9",
+            seed=23,
+            n_subjects=2,
+            sessions=1,
+            timepoints=4,
+            missingness="mcar",
+        )
+
+        for row in result["records"]:
+            self.assertEqual(row["channel_names"], list(CHANNELS))
+            self.assertEqual(len(row["Q"]), len(CHANNELS))
+            self.assertEqual(len(row["X"]), len(CHANNELS))
+            self.assertEqual(len(row["O"]), len(CHANNELS))
+            self.assertEqual(len(row["M"]), len(CHANNELS))
+            self.assertEqual(row["M"], [not observed for observed in row["O"]])
+
+            for quality in row["Q"]:
+                self.assertIsInstance(quality, (int, float))
+                self.assertFalse(isinstance(quality, bool))
+                self.assertTrue(math.isfinite(quality))
+                self.assertGreaterEqual(quality, 0.2)
+                self.assertLessEqual(quality, 1.0)
+
+            for value, observed in zip(row["X"], row["O"]):
+                self.assertEqual(observed, value is not None)
 
     def test_mar_and_mnar_are_explicitly_labeled(self):
         for mechanism in ("mar", "mnar"):
