@@ -301,6 +301,8 @@ def build_inventory(
     total_bytes_read = 0
     budget_reason: str | None = None
     remaining_paths: list[str] = []
+    partial_path: str | None = None
+    partial_line: int | None = None
 
     for index, rel in enumerate(scan_paths, 1):
         elapsed = clock() - started
@@ -379,18 +381,70 @@ def build_inventory(
         scanned_text += 1
         if rel in TARGETS:
             target_hashes[rel] = sha256(data)
+        
+        file_matches: list[dict[str, Any]] = []
+
         if PurePosixPath(rel).suffix.lower() == ".py":
             scanned_python += 1
-            found, dynamic, error = scan_python(rel, source)
-            matches.extend(found)
+
+            if progress:
+                progress(
+                    f"[{index}/{len(scan_paths)}] "
+                    f"PHASE ast-start path={rel}"
+                )
+
+            file_matches, dynamic, error = scan_python(rel, source)
+            matches.extend(file_matches)
             unresolved.extend(dynamic)
+
             if error:
                 parse_errors.append({"path": rel, "error": error})
 
-        static_keys = {(item["path"], item["line"], item["target"]) for item in matches if item.get("path") == rel}
-        for line_no, line in enumerate(source.splitlines(), 1):
+            if clock() - started >= max_seconds:
+                budget_reason = "elapsed_time_budget_exhausted"
+                partial_path = rel
+                remaining_paths = scan_paths[index:]
+
+                if progress:
+                    progress(
+                        f"[{index}/{len(scan_paths)}] "
+                        f"BUDGET STOP after-ast path={rel}"
+                    )
+                break
+
+        # Only inspect matches from this file.
+        static_keys = {
+            (item["line"], item["target"])
+            for item in file_matches
+        }
+
+        if progress:
+            progress(
+                f"[{index}/{len(scan_paths)}] "
+                f"PHASE text-start path={rel}"
+            )
+
+        lines = source.splitlines()
+
+        for line_no, line in enumerate(lines, 1):
+            if line_no == 1 or line_no % 128 == 0:
+                if clock() - started >= max_seconds:
+                    budget_reason = "elapsed_time_budget_exhausted"
+                    partial_path = rel
+                    partial_line = line_no
+                    remaining_paths = scan_paths[index:]
+
+                    if progress:
+                        progress(
+                            f"[{index}/{len(scan_paths)}] "
+                            f"BUDGET STOP text path={rel} "
+                            f"line={line_no}"
+                        )
+                    break
+
             for target in TARGETS:
-                key = (rel, line_no, target)
+                key = (line_no, target)
+
                 if target in line and key not in static_keys:
                     matches.append({
                         "path": rel,
@@ -401,6 +455,9 @@ def build_inventory(
                         "category": source_kind(rel),
                     })
                     static_keys.add(key)
+
+        if budget_reason:
+            break
 
         if progress:
             progress(f"[{index}/{len(scan_paths)}] DONE path={rel} bytes={len(data)} phase=complete")
@@ -455,6 +512,8 @@ def build_inventory(
         "unresolved_dynamic_sites_count": len(ordered_unresolved),
         "unresolved_dynamic_sites": ordered_unresolved,
         "target_file_sha256": target_hashes,
+        "partial_path": partial_path,
+        "partial_line": partial_line,
         "limitations": [
             "Static AST and text inventory only; not a complete call graph or runtime trace.",
             "Alias propagation is conservative and file-local; control-flow and scope-sensitive dataflow are not fully modeled.",
@@ -507,6 +566,7 @@ def main(argv: list[str] | None = None) -> int:
         max_total_bytes=args.max_total_bytes,
         max_seconds=args.max_seconds,
         output_path=args.output,
+        progress=lambda message: print(message, flush=True),
     )
     summary = {key: payload[key] for key in (
         "schema", "branch", "commit", "completeness_status", "budget_exhausted",
@@ -514,6 +574,7 @@ def main(argv: list[str] | None = None) -> int:
         "remaining_files_count", "total_bytes_read", "elapsed_seconds",
         "scanned_text_files", "scanned_python_files", "match_count",
         "unresolved_dynamic_sites_count", "parse_errors", "skipped_files",
+        "partial_path", "partial_line",
     )}
     print(json.dumps(summary, indent=2, sort_keys=True))
     return exit_code
