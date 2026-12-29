@@ -60,7 +60,7 @@ jobs:
           EVIDENCE_DIR="$RUNNER_TEMP/benchmark-caller-inventory-v3"
           mkdir -p "$EVIDENCE_DIR"
           set +e
-          python scripts/benchmark_caller_inventory_v3.py \
+          python -u scripts/benchmark_caller_inventory_v3.py \
             --max-file-bytes 2097152 \
             --max-total-bytes 67108864 \
             --max-seconds 180 \
