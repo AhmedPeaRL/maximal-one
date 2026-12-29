@@ -63,6 +63,26 @@ class HCMCStarDGPPreflightTests(unittest.TestCase):
         self.assertFalse(result["estimator_selected"])
         self.assertFalse(result["parameter_recovery_performed"])
 
+    def test_dimensions_reject_bool_float_and_nonpositive_values(self):
+        invalid_cases = (
+            {"n_subjects": True},
+            {"n_subjects": 1.5},
+            {"sessions": False},
+            {"sessions": 0},
+            {"timepoints": -1},
+        )
+
+        for kwargs in invalid_cases:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValueError):
+                    generate_dataset("DGP-1", **kwargs)
+
+    def test_seed_rejects_bool_and_non_integer_values(self):
+        for seed in (True, 1.5, "17"):
+            with self.subTest(seed=seed):
+                with self.assertRaises(ValueError):
+                    generate_dataset("DGP-1", seed=seed)
+                    
     def test_invalid_inputs_fail_closed(self):
         with self.assertRaises(ValueError):
             generate_dataset("DGP-99")
