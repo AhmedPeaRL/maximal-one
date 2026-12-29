@@ -104,22 +104,49 @@ class AliasScanner(ast.NodeVisitor):
         self.unresolved: list[dict[str, Any]] = []
 
     def resolve(self, name: str) -> str:
-        seen: set[str] = set()
-        while name and name not in seen:
-            seen.add(name)
-            if name in self.aliases:
-                name = self.aliases[name]
+        expanded_aliases: set[str] = set()
+
+        while name:
+            if name in self.aliases and name not in expanded_aliases:
+                expanded_aliases.add(name)
+                replacement = self.aliases[name]
+
+                if replacement == name:
+                    break
+
+                name = replacement
                 continue
+
             parts = name.split(".")
             replaced = False
+
             for index in range(len(parts) - 1, 0, -1):
                 prefix = ".".join(parts[:index])
-                if prefix in self.aliases:
-                    name = self.aliases[prefix] + "." + ".".join(parts[index:])
+
+                if (
+                    prefix in self.aliases
+                    and prefix not in expanded_aliases
+                ):
+                    expanded_aliases.add(prefix)
+
+                    suffix = ".".join(parts[index:])
+                    replacement = self.aliases[prefix]
+                    next_name = (
+                        f"{replacement}.{suffix}"
+                        if suffix
+                        else replacement
+                    )
+
+                    if next_name == name:
+                        break
+
+                    name = next_name
                     replaced = True
                     break
+
             if not replaced:
                 break
+
         return name
 
     def add_match(self, kind: str, target: str, node: ast.AST, detail: str = "") -> None:
