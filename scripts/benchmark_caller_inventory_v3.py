@@ -80,6 +80,37 @@ def literal_strings(node: ast.AST) -> list[str] | None:
     return None
 
 
+def partial_literal_strings(
+    node: ast.AST | None,
+) -> tuple[list[tuple[int, str]], list[dict[str, Any]]]:
+    """Return known string arguments and preserve every dynamic position."""
+    if node is None:
+        return [], [{"index": 0, "expression_type": "MissingArgument"}]
+
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [(0, node.value)], []
+
+    if isinstance(node, (ast.List, ast.Tuple)):
+        values: list[tuple[int, str]] = []
+        dynamic: list[dict[str, Any]] = []
+
+        for index, item in enumerate(node.elts):
+            if isinstance(item, ast.Constant) and isinstance(item.value, str):
+                values.append((index, item.value))
+            else:
+                dynamic.append({
+                    "index": index,
+                    "expression_type": type(item).__name__,
+                })
+
+        return values, dynamic
+
+    return [], [{
+        "index": 0,
+        "expression_type": type(node).__name__,
+    }]
+
+
 def source_kind(path: str) -> str:
     if path in TARGETS:
         return "target_implementation"
@@ -159,14 +190,24 @@ class AliasScanner(ast.NodeVisitor):
             "category": source_kind(self.path),
         })
 
-    def add_unresolved(self, kind: str, call: str, node: ast.AST, detail: str = "") -> None:
-        self.unresolved.append({
+    def add_unresolved(
+        self,
+        kind: str,
+        call: str,
+        node: ast.AST,
+        detail: str = "",
+        dynamic_arguments: list[dict[str, Any]] | None = None,
+    ) -> None:
+        record = {
             "path": self.path,
             "line": getattr(node, "lineno", 1),
             "kind": kind,
             "call": call,
             "detail": detail,
-        })
+        }
+        if dynamic_arguments is not None:
+            record["dynamic_arguments"] = dynamic_arguments
+        self.unresolved.append(record)
 
     def visit_Import(self, node: ast.Import) -> None:
         for item in node.names:
