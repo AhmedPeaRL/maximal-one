@@ -239,24 +239,88 @@ class AliasScanner(ast.NodeVisitor):
         is_os = "." in call and call.split(".")[-2] == "os" and leaf in OS_FUNCS
         if is_subprocess or is_os:
             arg = node.args[0] if node.args else None
-            values = literal_strings(arg) if arg is not None else None
-            if values is None:
-                self.add_unresolved("dynamic_process_command", call, node)
-            else:
-                found = False
-                for value in values:
-                    target = target_for(value)
-                    if target is None:
-                        for candidate in TARGETS:
-                            dotted_candidate = candidate[:-3].replace("/", ".")
-                            if candidate in value or dotted_candidate in value:
-                                target = candidate
-                                break
-                    if target:
-                        self.add_match("process_execution_reference", target, node, value)
-                        found = True
-                if not found and isinstance(arg, ast.Constant) and isinstance(arg.value, str) and any(x in arg.value for x in ("$", "{", "+")):
-                    self.add_unresolved("dynamic_process_command", call, node, "command string contains interpolation or composition markers")
+
+            if arg is None:
+                accepted_keywords = (
+                    {"args"} if is_subprocess
+                    else {"command", "cmd"}
+                )
+
+                arg = next(
+                    (
+                        keyword.value
+                        for keyword in node.keywords
+                        if keyword.arg in accepted_keywords
+                    ),
+                    None,
+                )
+
+            values, dynamic_arguments = partial_literal_strings(arg)
+
+            shell_keyword = next(
+                (
+                    keyword
+                    for keyword in node.keywords
+                    if keyword.arg == "shell"
+                ),
+                None,
+            )
+
+            if (
+                is_subprocess
+                and shell_keyword is not None
+                and not (
+                    isinstance(shell_keyword.value, ast.Constant)
+                    and isinstance(shell_keyword.value.value, bool)
+                )
+            ):
+                self.add_unresolved(
+                    "dynamic_process_shell_mode",
+                    call,
+                    node,
+                    "shell mode is not a literal boolean",
+                )
+
+            found = False
+
+            for index, value in values:
+                target = target_for(value)
+                if target is None:
+                    for candidate in TARGETS:
+                        dotted_candidate = candidate[:-3].replace("/", ".")
+                        if candidate in value or dotted_candidate in value:
+                            target = candidate
+                            break
+
+                if target:
+                    self.add_match(
+                        "process_execution_reference",
+                        target,
+                        node,
+                        f"argv[{index}]={value}",
+                    )
+                    found = True
+
+            if dynamic_arguments:
+                self.add_unresolved(
+                    "dynamic_process_command",
+                    call,
+                    node,
+                    "command contains non-literal argument elements",
+                    dynamic_arguments,
+                )
+            elif (
+                not found
+                and isinstance(arg, ast.Constant)
+                and isinstance(arg.value, str)
+                and any(x in arg.value for x in ("$", "{", "+"))
+            ):
+                self.add_unresolved(
+                    "dynamic_process_command",
+                    call,
+                    node,
+                    "command string contains interpolation or composition markers",
+                )
 
         if call in {"eval", "exec", "compile", "builtins.eval", "builtins.exec", "builtins.compile"}:
             arg = node.args[0] if node.args else None
