@@ -1,6 +1,14 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from scripts.benchmark_caller_inventory_v3 import scan_python, target_for
+from scripts.benchmark_caller_inventory_v3 import (
+    TARGETS,
+    build_inventory,
+    scan_python,
+    target_for,
+)
 
 TARGET = "analysis/real_lorenz_benchmark.py"
 
@@ -15,59 +23,231 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
 
     def test_import_subprocess_as_alias(self):
         m, u, e = self.scan("import subprocess as sp\nsp.run(['python', 'analysis/real_lorenz_benchmark.py'])\n")
-        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_from_import_run_as_alias(self):
         m, u, e = self.scan("from subprocess import run as execute\nexecute(['python', 'analysis/real_lorenz_benchmark.py'])\n")
-        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_simple_function_assignment_alias(self):
         m, u, e = self.scan("import subprocess as sp\nrunner = sp.run\nrunner(['python', 'analysis/real_lorenz_benchmark.py'])\n")
-        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_getattr_alias(self):
         m, u, e = self.scan("import subprocess as sp\nrunner = getattr(sp, 'run')\nrunner(['python', 'analysis/real_lorenz_benchmark.py'])\n")
-        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_importlib_module_alias(self):
         m, u, e = self.scan("import importlib as il\nil.import_module('analysis.real_lorenz_benchmark')\n")
-        self.assertTrue(any(x["kind"] == "literal_dynamic_import" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "literal_dynamic_import" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_from_importlib_alias(self):
         m, u, e = self.scan("from importlib import import_module as load\nload('analysis.real_lorenz_benchmark')\n")
-        self.assertTrue(any(x["kind"] == "literal_dynamic_import" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "literal_dynamic_import" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_runpy_module_alias(self):
         m, u, e = self.scan("import runpy as rp\nrp.run_path('analysis/real_lorenz_benchmark.py')\n")
-        self.assertTrue(any(x["kind"] == "runpy_execution_reference" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "runpy_execution_reference" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_os_system_alias(self):
         m, u, e = self.scan("import os as operating_system\noperating_system.system('python analysis/real_lorenz_benchmark.py')\n")
-        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_module_assignment_alias(self):
         m, u, e = self.scan("import subprocess\nsp = subprocess\nsp.run(['python', 'analysis/real_lorenz_benchmark.py'])\n")
-        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "process_execution_reference" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_builtin_import_alias(self):
         m, u, e = self.scan("from builtins import __import__ as load\nload('analysis.real_lorenz_benchmark')\n")
-        self.assertTrue(any(x["kind"] == "literal_dynamic_import" for x in m)); self.assertFalse(u); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "literal_dynamic_import" for x in m))
+        self.assertFalse(u)
+        self.assertIsNone(e)
 
     def test_unresolved_dynamic_process_argument_retained(self):
         m, u, e = self.scan("import subprocess as sp\ncommand = make_command()\nsp.run(command)\n")
-        self.assertTrue(any(x["kind"] == "dynamic_process_command" for x in u)); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "dynamic_process_command" for x in u))
+        self.assertIsNone(e)
 
     def test_unresolved_dynamic_import_argument_retained(self):
         m, u, e = self.scan("import importlib\nname = choose_module()\nimportlib.import_module(name)\n")
-        self.assertTrue(any(x["kind"] == "dynamic_import_argument" for x in u)); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "dynamic_import_argument" for x in u))
+        self.assertIsNone(e)
 
     def test_eval_exec_dynamic_code_retained(self):
         m, u, e = self.scan("code = load_code()\nexec(code)\n")
-        self.assertTrue(any(x["kind"] == "dynamic_code_execution" for x in u)); self.assertIsNone(e)
+        self.assertTrue(any(x["kind"] == "dynamic_code_execution" for x in u))
+        self.assertIsNone(e)
 
     def test_syntax_error_reported(self):
         m, u, e = self.scan("def broken(:\n pass\n")
         self.assertIsNotNone(e)
+
+    def test_textual_reference_is_not_executable_caller(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "README.md").write_text(
+                "See analysis/real_lorenz_benchmark.py for historical context\n",
+                encoding="utf-8",
+            )
+            payload, code = build_inventory(
+                root, ["README.md"], head="abc", branch="review/test",
+                max_seconds=30, output_path=root / "inventory.json", progress=None,
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual([x["kind"] for x in payload["matches"]], ["textual_reference"])
+            self.assertEqual(payload["unresolved_dynamic_sites_count"], 0)
+
+    def test_total_byte_budget_writes_incomplete_json_and_nonzero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.txt").write_text("12345", encoding="utf-8")
+            (root / "b.txt").write_text("67890", encoding="utf-8")
+            output = root / "evidence" / "inventory.json"
+            payload, code = build_inventory(
+                root, ["a.txt", "b.txt"], head="abc", branch="review/test",
+                max_total_bytes=5, max_seconds=30, output_path=output, progress=None,
+            )
+            self.assertEqual(code, 3)
+            self.assertTrue(output.is_file())
+            saved = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(saved, payload)
+            self.assertEqual(payload["completeness_status"], "INCOMPLETE_BUDGET_EXHAUSTED")
+            self.assertTrue(payload["budget_exhausted"])
+            self.assertEqual(payload["budget_reason"], "total_byte_budget_exhausted")
+            self.assertEqual(payload["processed_paths"], ["a.txt"])
+            self.assertEqual(payload["remaining_paths"], ["b.txt"])
+
+    def test_elapsed_time_budget_writes_incomplete_json_and_nonzero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.txt").write_text("content", encoding="utf-8")
+            output = root / "inventory.json"
+            payload, code = build_inventory(
+                root, ["a.txt"], head="abc", branch="review/test",
+                max_seconds=0, output_path=output, progress=None,
+            )
+            self.assertEqual(code, 3)
+            self.assertTrue(output.is_file())
+            self.assertEqual(payload["budget_reason"], "elapsed_time_budget_exhausted")
+            self.assertEqual(payload["remaining_paths"], ["a.txt"])
+
+    def test_per_file_limit_is_explicitly_incomplete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "large.txt").write_text("123456", encoding="utf-8")
+            output = root / "inventory.json"
+            payload, code = build_inventory(
+                root, ["large.txt"], head="abc", branch="review/test",
+                max_file_bytes=3, max_seconds=30, output_path=output, progress=None,
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(payload["completeness_status"], "INCOMPLETE_FILE_ERRORS")
+            self.assertEqual(payload["skipped_files"][0]["reason"], "over_per_file_byte_limit")
+
+    def test_unresolved_dynamic_site_prevents_complete_disposition(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "caller.py").write_text("import subprocess\nsubprocess.run(make_command())\n", encoding="utf-8")
+            output = root / "inventory.json"
+            payload, code = build_inventory(
+                root, ["caller.py"], head="abc", branch="review/test",
+                max_seconds=30, output_path=output, progress=None,
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(payload["completeness_status"], "INCOMPLETE_DYNAMIC_EXECUTION")
+            self.assertGreater(payload["unresolved_dynamic_sites_count"], 0)
+
+    def test_symlink_is_not_followed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            outside = Path(tmp) / "outside.txt"
+            root.mkdir()
+            outside.write_text("analysis/real_lorenz_benchmark.py", encoding="utf-8")
+            link = root / "linked.txt"
+            try:
+                link.symlink_to(outside)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"Symlinks unavailable: {exc}")
+            payload, code = build_inventory(
+                root, ["linked.txt"], head="abc", branch="review/test",
+                max_seconds=30, output_path=root / "inventory.json", progress=None,
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(payload["skipped_files"][0]["reason"], "symlink_not_followed")
+            self.assertEqual(payload["match_count"], 0)
+
+    def test_binary_and_non_utf8_files_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "binary.bin").write_bytes(b"\x00\x01\x02")
+            (root / "bad.txt").write_bytes(b"\xff\xfe")
+            payload, code = build_inventory(
+                root, ["binary.bin", "bad.txt"], head="abc", branch="review/test",
+                max_seconds=30, output_path=root / "inventory.json", progress=None,
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(
+                [item["reason"] for item in payload["skipped_files"]],
+                ["binary_content", "non_utf8"],
+            )
+
+    def test_missing_tracked_path_is_recorded_as_incomplete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            payload, code = build_inventory(
+                root, ["missing.py"], head="abc", branch="review/test",
+                max_seconds=30, output_path=root / "inventory.json", progress=None,
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(payload["skipped_files"][0]["reason"], "missing_file")
+
+    def test_target_source_is_parsed_but_never_executed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target_path = root / TARGET
+            target_path.parent.mkdir(parents=True)
+            target_path.write_text("raise RuntimeError('must not execute')\n", encoding="utf-8")
+            payload, code = build_inventory(
+                root, [TARGET], head="abc", branch="review/test",
+                max_seconds=30, output_path=root / "inventory.json", progress=None,
+            )
+            self.assertEqual(code, 0)
+            self.assertIn(TARGET, payload["target_file_sha256"])
+            self.assertEqual(payload["parse_errors"], [])
+
+    def test_progress_is_emitted_for_each_processed_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.txt").write_text("plain text", encoding="utf-8")
+            messages = []
+            build_inventory(
+                root, ["a.txt"], head="abc", branch="review/test",
+                max_seconds=30, output_path=root / "inventory.json", progress=messages.append,
+            )
+            self.assertTrue(any("START path=a.txt" in item for item in messages))
+            self.assertTrue(any("DONE path=a.txt" in item for item in messages))
+
+    def test_all_targets_are_fixed_and_nonempty(self):
+        self.assertEqual(len(TARGETS), 6)
+        self.assertTrue(all(target.endswith(".py") for target in TARGETS))
 
 
 if __name__ == "__main__":

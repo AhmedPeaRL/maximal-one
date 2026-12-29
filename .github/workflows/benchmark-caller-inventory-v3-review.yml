@@ -15,11 +15,12 @@ concurrency:
 jobs:
   inventory-v3:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout exact branch commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -35,23 +36,46 @@ jobs:
         with:
           python-version: "3.11.15"
 
-      - name: Run V3 alias-aware contract tests
+      - name: Run V3 alias-aware and budget contract tests
         shell: bash
         run: |
           set -euo pipefail
-          python -m unittest discover -s tests -p 'test_benchmark_caller_inventory_v3.py' -v
+          EVIDENCE_DIR="$RUNNER_TEMP/benchmark-caller-inventory-v3"
+          mkdir -p "$EVIDENCE_DIR"
+          set +e
+          python -m unittest discover \
+            -s tests \
+            -p 'test_benchmark_caller_inventory_v3.py' \
+            -v 2>&1 | tee "$EVIDENCE_DIR/contract-tests.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$result" > "$EVIDENCE_DIR/contract-tests-exit-code.txt"
+          exit "$result"
 
-      - name: Generate V3 static inventory
+      - name: Generate bounded V3 static inventory
         shell: bash
+        timeout-minutes: 8
         run: |
           set -euo pipefail
-          python scripts/benchmark_caller_inventory_v3.py
+          EVIDENCE_DIR="$RUNNER_TEMP/benchmark-caller-inventory-v3"
+          mkdir -p "$EVIDENCE_DIR"
+          set +e
+          python scripts/benchmark_caller_inventory_v3.py \
+            --max-file-bytes 2097152 \
+            --max-total-bytes 67108864 \
+            --max-seconds 180 \
+            --output "$EVIDENCE_DIR/benchmark_caller_inventory_v3.json" \
+            2>&1 | tee "$EVIDENCE_DIR/scanner.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$result" > "$EVIDENCE_DIR/scanner-exit-code.txt"
+          exit "$result"
 
-      - name: Upload exact-commit V3 inventory
+      - name: Upload exact-commit V3 inventory and progress evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: benchmark-caller-inventory-v3-${{ github.sha }}
-          path: artifacts/benchmark_caller_inventory_v3.json
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/benchmark-caller-inventory-v3/
+          if-no-files-found: error
           retention-days: 30

@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Conservative static inventory of possible callers of quarantined benchmarks.
+"""Budgeted, conservative static inventory of possible benchmark callers.
 
 This tool never imports or executes target benchmark modules. It scans Git-tracked
 text files and reports literal references plus unresolved dynamic execution sites.
 It is not a complete call graph, sandbox, or proof of runtime non-execution.
+A budget-limited or otherwise incomplete scan always writes a JSON report and exits
+non-zero so that CI can preserve the partial evidence without implying completeness.
 """
 from __future__ import annotations
 
+import argparse
 import ast
 import hashlib
 import json
+import stat
 import subprocess
-from pathlib import Path
-from typing import Any
+import time
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable
 
 TARGETS = (
     "analysis/real_lorenz_benchmark.py",
@@ -22,18 +27,15 @@ TARGETS = (
     "analysis/lorenz96_benchmark.py",
     "analysis/archive/non_evidence/lorenz96_patch_legacy.py",
 )
-MAX_FILE_BYTES = 2 * 1024 * 1024
+DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024
+DEFAULT_MAX_TOTAL_BYTES = 64 * 1024 * 1024
+DEFAULT_MAX_SECONDS = 180.0
 SELF_PATHS = {
     "scripts/benchmark_caller_inventory_v3.py",
     "tests/test_benchmark_caller_inventory_v3.py",
 }
-
-# Names whose calls may launch code or import modules. Alias resolution is
-# deliberately conservative and file-local; unresolved forms remain visible.
 SUBPROCESS_FUNCS = {"run", "Popen", "call", "check_call", "check_output"}
 OS_FUNCS = {"system", "popen", "popen2", "popen3", "popen4"}
-IMPORT_FUNCS = {"import_module", "__import__"}
-RUNPY_FUNCS = {"run_path", "run_module"}
 
 
 def sha256(data: bytes) -> str:
@@ -69,12 +71,12 @@ def literal_strings(node: ast.AST) -> list[str] | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return [node.value]
     if isinstance(node, (ast.List, ast.Tuple)):
-        out: list[str] = []
+        values: list[str] = []
         for item in node.elts:
             if not isinstance(item, ast.Constant) or not isinstance(item.value, str):
                 return None
-            out.append(item.value)
-        return out
+            values.append(item.value)
+        return values
     return None
 
 
@@ -93,6 +95,8 @@ def source_kind(path: str) -> str:
 
 
 class AliasScanner(ast.NodeVisitor):
+    """Small file-local alias scanner; unresolved dynamic forms stay unresolved."""
+
     def __init__(self, path: str):
         self.path = path
         self.aliases: dict[str, str] = {}
@@ -100,8 +104,6 @@ class AliasScanner(ast.NodeVisitor):
         self.unresolved: list[dict[str, Any]] = []
 
     def resolve(self, name: str) -> str:
-        # Resolve exact aliases and module-prefix aliases (e.g. sp.run where
-        # sp was imported as subprocess). Longest matching prefix wins.
         seen: set[str] = set()
         while name and name not in seen:
             seen.add(name)
@@ -122,15 +124,21 @@ class AliasScanner(ast.NodeVisitor):
 
     def add_match(self, kind: str, target: str, node: ast.AST, detail: str = "") -> None:
         self.matches.append({
-            "path": self.path, "line": getattr(node, "lineno", 1),
-            "kind": kind, "target": target, "detail": detail,
+            "path": self.path,
+            "line": getattr(node, "lineno", 1),
+            "kind": kind,
+            "target": target,
+            "detail": detail,
             "category": source_kind(self.path),
         })
 
     def add_unresolved(self, kind: str, call: str, node: ast.AST, detail: str = "") -> None:
         self.unresolved.append({
-            "path": self.path, "line": getattr(node, "lineno", 1),
-            "kind": kind, "call": call, "detail": detail,
+            "path": self.path,
+            "line": getattr(node, "lineno", 1),
+            "kind": kind,
+            "call": call,
+            "detail": detail,
         })
 
     def visit_Import(self, node: ast.Import) -> None:
@@ -174,36 +182,31 @@ class AliasScanner(ast.NodeVisitor):
         self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
-        raw = dotted(node.func)
-        call = self.resolve(raw)
-        # Resolve a call through getattr(module, "func") even if it is inline.
+        call = self.resolve(dotted(node.func))
         if isinstance(node.func, ast.Call) and dotted(node.func.func) == "getattr" and len(node.func.args) >= 2:
             base = self.resolve(dotted(node.func.args[0]))
             attr = node.func.args[1]
             if isinstance(attr, ast.Constant) and isinstance(attr.value, str):
                 call = f"{base}.{attr.value}"
 
-        # Imports: importlib.import_module, imported aliases, __import__.
-        if call in {"importlib.import_module", "__import__"} or call.endswith(".__import__") or call.endswith(".import_module"):
+        if call in {"importlib.import_module", "__import__"} or call.endswith(".import_module") or call.endswith(".__import__"):
             arg = node.args[0] if node.args else None
-            if arg is not None and isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                 target = target_for(arg.value)
                 if target:
                     self.add_match("literal_dynamic_import", target, node, arg.value)
             else:
                 self.add_unresolved("dynamic_import_argument", call, node)
 
-        # runpy execution references.
         if call in {"runpy.run_path", "runpy.run_module"} or call.endswith(".run_path") or call.endswith(".run_module"):
             arg = node.args[0] if node.args else None
-            if arg is not None and isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                 target = target_for(arg.value)
                 if target:
                     self.add_match("runpy_execution_reference", target, node, arg.value)
             else:
                 self.add_unresolved("dynamic_runpy_argument", call, node)
 
-        # Process execution: subprocess aliases and os.system/popen aliases.
         leaf = call.rsplit(".", 1)[-1]
         is_subprocess = "." in call and call.split(".")[-2] == "subprocess" and leaf in SUBPROCESS_FUNCS
         is_os = "." in call and call.split(".")[-2] == "os" and leaf in OS_FUNCS
@@ -215,8 +218,6 @@ class AliasScanner(ast.NodeVisitor):
             else:
                 found = False
                 for value in values:
-                    # For argv arrays, check every literal element. For a shell
-                    # command string, detect target path/module substrings.
                     target = target_for(value)
                     if target is None:
                         for candidate in TARGETS:
@@ -230,7 +231,6 @@ class AliasScanner(ast.NodeVisitor):
                 if not found and isinstance(arg, ast.Constant) and isinstance(arg.value, str) and any(x in arg.value for x in ("$", "{", "+")):
                     self.add_unresolved("dynamic_process_command", call, node, "command string contains interpolation or composition markers")
 
-        # Dynamic execution primitives are unresolved unless the code string is literal.
         if call in {"eval", "exec", "compile", "builtins.eval", "builtins.exec", "builtins.compile"}:
             arg = node.args[0] if node.args else None
             if not isinstance(arg, ast.Constant) or not isinstance(arg.value, str):
@@ -243,95 +243,280 @@ def scan_python(path: str, text: str) -> tuple[list[dict[str, Any]], list[dict[s
     try:
         tree = ast.parse(text, filename=path)
     except SyntaxError as exc:
-        return [], [], f"{exc.__class__.__name__}: {exc.msg} at line {exc.lineno}"
+        return [], [], f"SyntaxError: {exc.msg} at line {exc.lineno}"
     scanner = AliasScanner(path)
     scanner.visit(tree)
     return scanner.matches, scanner.unresolved, None
 
 
-def main() -> int:
-    root = Path.cwd()
-    listing = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout
-    paths = sorted(p.decode("utf-8", "surrogateescape") for p in listing.split(b"\0") if p)
+def _safe_regular_file(root: Path, rel: str) -> tuple[Path | None, str | None]:
+    """Reject symlinks in every path component and paths escaping the checkout."""
+    try:
+        root_real = root.resolve(strict=True)
+        relative = PurePosixPath(rel)
+        if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+            return None, "unsafe_relative_path"
+        current = root_real
+        for part in relative.parts:
+            current = current / part
+            info = current.lstat()
+            if stat.S_ISLNK(info.st_mode):
+                return None, "symlink_not_followed"
+        resolved = current.resolve(strict=True)
+        resolved.relative_to(root_real)
+        if not resolved.is_file():
+            return None, "not_regular_file"
+        return resolved, None
+    except FileNotFoundError:
+        return None, "missing_file"
+    except (OSError, RuntimeError, ValueError):
+        return None, "unsafe_or_unreadable_path"
+
+
+def build_inventory(
+    root: Path,
+    paths: list[str],
+    *,
+    head: str,
+    branch: str,
+    max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+    max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
+    max_seconds: float = DEFAULT_MAX_SECONDS,
+    output_path: Path | None = None,
+    progress: Callable[[str], None] | None = print,
+    clock: Callable[[], float] = time.monotonic,
+) -> tuple[dict[str, Any], int]:
+    """Build and persist an inventory, returning (payload, process exit code)."""
+    started = clock()
     matches: list[dict[str, Any]] = []
     unresolved: list[dict[str, Any]] = []
     parse_errors: list[dict[str, str]] = []
     target_hashes: dict[str, str] = {}
+    skipped: list[dict[str, str]] = []
+    processed_paths: list[str] = []
+    excluded_paths = sorted(p for p in paths if p in SELF_PATHS)
+    scan_paths = [p for p in paths if p not in SELF_PATHS]
     scanned_text = 0
     scanned_python = 0
-    skipped: list[dict[str, str]] = []
+    total_bytes_read = 0
+    budget_reason: str | None = None
+    remaining_paths: list[str] = []
 
-    for rel in paths:
-        path = Path(rel)
-        if rel in SELF_PATHS:
+    for index, rel in enumerate(scan_paths, 1):
+        elapsed = clock() - started
+        if elapsed >= max_seconds:
+            budget_reason = "elapsed_time_budget_exhausted"
+            remaining_paths = scan_paths[index - 1:]
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] BUDGET STOP time path={rel} elapsed={elapsed:.3f}s")
+            break
+
+        if progress:
+            progress(f"[{index}/{len(scan_paths)}] START path={rel}")
+
+        safe_path, path_error = _safe_regular_file(root, rel)
+        if path_error:
+            skipped.append({"path": rel, "reason": path_error})
+            processed_paths.append(rel)
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] SKIP path={rel} reason={path_error}")
             continue
-        candidate = root / path
-        if candidate.is_symlink():
-            skipped.append({"path": rel, "reason": "symlink_not_followed"})
-            continue
+
         try:
-            data = candidate.read_bytes()
+            file_size = safe_path.stat().st_size  # type: ignore[union-attr]
         except OSError as exc:
-            skipped.append({"path": rel, "reason": f"read_error: {exc.__class__.__name__}"})
+            reason = f"stat_error:{exc.__class__.__name__}"
+            skipped.append({"path": rel, "reason": reason})
+            processed_paths.append(rel)
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] SKIP path={rel} reason={reason}")
             continue
-        if len(data) > MAX_FILE_BYTES:
-            skipped.append({"path": rel, "reason": "over_size_limit"})
+
+        if file_size > max_file_bytes:
+            skipped.append({"path": rel, "reason": "over_per_file_byte_limit", "bytes": str(file_size)})
+            processed_paths.append(rel)
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] SKIP path={rel} reason=over_per_file_byte_limit bytes={file_size}")
+            continue
+
+        if total_bytes_read + file_size > max_total_bytes:
+            budget_reason = "total_byte_budget_exhausted"
+            remaining_paths = scan_paths[index - 1:]
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] BUDGET STOP total_bytes path={rel} next_bytes={file_size}")
+            break
+
+        try:
+            data = safe_path.read_bytes()  # type: ignore[union-attr]
+        except OSError as exc:
+            reason = f"read_error:{exc.__class__.__name__}"
+            skipped.append({"path": rel, "reason": reason})
+            processed_paths.append(rel)
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] SKIP path={rel} reason={reason}")
+            continue
+
+        total_bytes_read += len(data)
+        processed_paths.append(rel)
+        if len(data) > max_file_bytes:
+            skipped.append({"path": rel, "reason": "over_per_file_byte_limit_after_read", "bytes": str(len(data))})
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] SKIP path={rel} reason=over_per_file_byte_limit_after_read bytes={len(data)}")
             continue
         if b"\0" in data:
             skipped.append({"path": rel, "reason": "binary_content"})
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] SKIP path={rel} reason=binary_content bytes={len(data)}")
             continue
         try:
             source = data.decode("utf-8")
         except UnicodeDecodeError:
             skipped.append({"path": rel, "reason": "non_utf8"})
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] SKIP path={rel} reason=non_utf8 bytes={len(data)}")
             continue
+
         scanned_text += 1
         if rel in TARGETS:
             target_hashes[rel] = sha256(data)
-        if path.suffix.lower() == ".py":
+        if PurePosixPath(rel).suffix.lower() == ".py":
             scanned_python += 1
             found, dynamic, error = scan_python(rel, source)
             matches.extend(found)
             unresolved.extend(dynamic)
             if error:
                 parse_errors.append({"path": rel, "error": error})
-        # Text-only references are retained as context, not treated as callers.
+
+        static_keys = {(item["path"], item["line"], item["target"]) for item in matches if item.get("path") == rel}
         for line_no, line in enumerate(source.splitlines(), 1):
             for target in TARGETS:
-                if target in line and not any(m["path"] == rel and m["line"] == line_no and m["target"] == target for m in matches):
-                    matches.append({"path": rel, "line": line_no, "kind": "textual_reference", "target": target, "detail": line.strip()[:240], "category": source_kind(rel)})
+                key = (rel, line_no, target)
+                if target in line and key not in static_keys:
+                    matches.append({
+                        "path": rel,
+                        "line": line_no,
+                        "kind": "textual_reference",
+                        "target": target,
+                        "detail": line.strip()[:240],
+                        "category": source_kind(rel),
+                    })
+                    static_keys.add(key)
 
-    head = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-    branch = subprocess.run(["git", "branch", "--show-current"], check=True, capture_output=True, text=True).stdout.strip()
-    payload = {
+        if progress:
+            progress(f"[{index}/{len(scan_paths)}] DONE path={rel} bytes={len(data)} phase=complete")
+
+        elapsed_after_file = clock() - started
+        if elapsed_after_file >= max_seconds:
+            budget_reason = "elapsed_time_budget_exhausted"
+            remaining_paths = scan_paths[index:]
+            if progress:
+                progress(f"[{index}/{len(scan_paths)}] BUDGET STOP time-after-file elapsed={elapsed_after_file:.3f}s")
+            break
+
+    elapsed_seconds = max(0.0, clock() - started)
+    if budget_reason:
+        completeness = "INCOMPLETE_BUDGET_EXHAUSTED"
+    elif skipped or parse_errors:
+        completeness = "INCOMPLETE_FILE_ERRORS"
+    elif unresolved:
+        completeness = "INCOMPLETE_DYNAMIC_EXECUTION"
+    else:
+        completeness = "STATIC_SCAN_COMPLETE_WITH_RUNTIME_LIMITATIONS"
+
+    ordered_matches = sorted(matches, key=lambda x: (x["path"], x["line"], x["kind"], x["target"]))
+    ordered_unresolved = sorted(unresolved, key=lambda x: (x["path"], x["line"], x["kind"]))
+    payload: dict[str, Any] = {
         "schema": "HCM_BENCHMARK_CALLER_INVENTORY_V3",
         "branch": branch,
         "commit": head,
-        "completeness_status": "INCOMPLETE_DYNAMIC_EXECUTION" if unresolved or parse_errors or skipped else "STATIC_SCAN_COMPLETE_WITH_RUNTIME_LIMITATIONS",
+        "completeness_status": completeness,
+        "budget_exhausted": budget_reason is not None,
+        "budget_reason": budget_reason,
+        "budget": {
+            "max_file_bytes": max_file_bytes,
+            "max_total_bytes": max_total_bytes,
+            "max_elapsed_seconds": max_seconds,
+        },
+        "elapsed_seconds": round(elapsed_seconds, 6),
+        "total_bytes_read": total_bytes_read,
         "scan_scope": "git_tracked_text_files",
         "tracked_files_total": len(paths),
+        "excluded_self_files": excluded_paths,
+        "processed_files_count": len(processed_paths),
+        "processed_paths": processed_paths,
+        "remaining_files_count": len(remaining_paths),
+        "remaining_paths": remaining_paths,
         "scanned_text_files": scanned_text,
         "scanned_python_files": scanned_python,
         "skipped_files": skipped,
         "parse_errors": parse_errors,
-        "match_count": len(matches),
-        "matches": sorted(matches, key=lambda x: (x["path"], x["line"], x["kind"], x["target"])),
-        "unresolved_dynamic_sites_count": len(unresolved),
-        "unresolved_dynamic_sites": sorted(unresolved, key=lambda x: (x["path"], x["line"], x["kind"])),
+        "match_count": len(ordered_matches),
+        "matches": ordered_matches,
+        "unresolved_dynamic_sites_count": len(ordered_unresolved),
+        "unresolved_dynamic_sites": ordered_unresolved,
         "target_file_sha256": target_hashes,
         "limitations": [
             "Static AST and text inventory only; not a complete call graph or runtime trace.",
             "Alias propagation is conservative and file-local; control-flow and scope-sensitive dataflow are not fully modeled.",
             "Reflection, monkey-patching, computed imports, generated code, native extensions, multiprocessing, ctypes, other unmodeled process APIs, external consumers, and runtime-only dispatch may remain undetected.",
             "Dynamic execution sites remain unresolved and must not be interpreted as safe.",
+            "Any skipped file, parse error, unresolved dynamic site, or exhausted budget prevents a complete disposition.",
             "No quarantined benchmark target is imported or executed; no network access or repository mutation is performed.",
         ],
     }
-    out = root / "artifacts" / "benchmark_caller_inventory_v3.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(json.dumps({k: payload[k] for k in ("schema", "branch", "commit", "completeness_status", "tracked_files_total", "scanned_text_files", "scanned_python_files", "match_count", "unresolved_dynamic_sites_count", "parse_errors", "skipped_files")}, indent=2))
-    return 0 if not parse_errors and not skipped else 2
+
+    destination = output_path or (root / "artifacts" / "benchmark_caller_inventory_v3.json")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    if budget_reason:
+        exit_code = 3
+    elif skipped or parse_errors or unresolved:
+        exit_code = 2
+    else:
+        exit_code = 0
+    return payload, exit_code
+
+
+def git_metadata(root: Path) -> tuple[list[str], str, str]:
+    listing = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True).stdout
+    paths = sorted(p.decode("utf-8", "surrogateescape") for p in listing.split(b"\0") if p)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+    branch = subprocess.run(["git", "branch", "--show-current"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+    return paths, head, branch
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--max-file-bytes", type=int, default=DEFAULT_MAX_FILE_BYTES)
+    parser.add_argument("--max-total-bytes", type=int, default=DEFAULT_MAX_TOTAL_BYTES)
+    parser.add_argument("--max-seconds", type=float, default=DEFAULT_MAX_SECONDS)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
+    if args.max_file_bytes < 1 or args.max_total_bytes < 1 or args.max_seconds <= 0:
+        parser.error("all budgets must be positive")
+
+    root = Path.cwd()
+    paths, head, branch = git_metadata(root)
+    payload, exit_code = build_inventory(
+        root,
+        paths,
+        head=head,
+        branch=branch,
+        max_file_bytes=args.max_file_bytes,
+        max_total_bytes=args.max_total_bytes,
+        max_seconds=args.max_seconds,
+        output_path=args.output,
+    )
+    summary = {key: payload[key] for key in (
+        "schema", "branch", "commit", "completeness_status", "budget_exhausted",
+        "budget_reason", "tracked_files_total", "processed_files_count",
+        "remaining_files_count", "total_bytes_read", "elapsed_seconds",
+        "scanned_text_files", "scanned_python_files", "match_count",
+        "unresolved_dynamic_sites_count", "parse_errors", "skipped_files",
+    )}
+    print(json.dumps(summary, indent=2, sort_keys=True))
+    return exit_code
 
 
 if __name__ == "__main__":
