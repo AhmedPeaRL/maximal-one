@@ -1,0 +1,64 @@
+name: HCM API Retirement Contract
+
+on:
+  push:
+    branches:
+      - review/hcm-api-retirement-main-20261230
+    paths:
+      - "api/**"
+      - "public/attack_interface.json"
+      - "tests/hcm_api_retirement_contract.test.mjs"
+      - "tests/test_api_retirement_contract.py"
+      - ".github/workflows/hcm-api-retirement-contract-v1.yml"
+      - ".github/workflows/scientific-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hcm-api-retirement-contract-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout exact pushed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+
+      - name: Verify exact commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = \
+            "refs/heads/review/hcm-api-retirement-main-20261230"
+
+      - name: Run JavaScript API retirement contract
+        run: |
+          set -euo pipefail
+          node --test tests/hcm_api_retirement_contract.test.mjs
+
+      - name: Run Python helper retirement contract
+        run: |
+          set -euo pipefail
+          python -m unittest discover \
+            -s tests \
+            -p "test_api_retirement_contract.py" \
+            -v
