@@ -2,6 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { decisionEngine } from "../core/decision_engine.js";
+import reproduceHandler, {
+  onRequest as reproduceEdgeHandler
+} from "../api/reproduce.js";
+
+import challengeHandler from "../api/challenge.js";
 
 const read = (path) =>
   readFile(new URL(path, import.meta.url), "utf8");
@@ -171,5 +176,105 @@ test(
       html,
       /href=["']\/orientation\/["']/
     );
+  }
+);
+
+function createResponseRecorder() {
+  const result = {
+    statusCode: null,
+    headers: {},
+    body: null
+  };
+
+  const response = {
+    setHeader(name, value) {
+      result.headers[name] = value;
+      return this;
+    },
+
+    status(code) {
+      result.statusCode = code;
+      return this;
+    },
+
+    json(body) {
+      result.body = body;
+      return this;
+    }
+  };
+
+  return { result, response };
+}
+
+test(
+  "retired reproduce handlers return 410 without dispatch",
+  async () => {
+    for (const method of ["GET", "POST"]) {
+      const edge = await reproduceEdgeHandler({
+        request: new Request(
+          "https://example.test/api/reproduce",
+          { method }
+        )
+      });
+
+      assert.equal(edge.status, 410);
+      assert.deepEqual(
+        await edge.json(),
+        { ok: false, retired: true }
+      );
+
+      const recorder = createResponseRecorder();
+
+      await reproduceHandler(
+        { method },
+        recorder.response
+      );
+
+      assert.equal(recorder.result.statusCode, 410);
+      assert.deepEqual(
+        recorder.result.body,
+        { ok: false, retired: true }
+      );
+
+      assert.equal(
+        recorder.result.headers["Cache-Control"],
+        "no-store"
+      );
+    }
+
+    const source = await read("../api/reproduce.js");
+
+    assert.doesNotMatch(source, /\bfetch\s*\(/i);
+    assert.doesNotMatch(source, /GH_TOKEN|\/dispatches/i);
+  }
+);
+
+test(
+  "retired challenge handler returns 410 without dispatch",
+  async () => {
+    for (const method of ["GET", "POST"]) {
+      const recorder = createResponseRecorder();
+
+      await challengeHandler(
+        { method },
+        recorder.response
+      );
+
+      assert.equal(recorder.result.statusCode, 410);
+      assert.deepEqual(
+        recorder.result.body,
+        { ok: false, retired: true }
+      );
+
+      assert.equal(
+        recorder.result.headers["Cache-Control"],
+        "no-store"
+      );
+    }
+
+    const source = await read("../api/challenge.js");
+
+    assert.doesNotMatch(source, /\bfetch\s*\(/i);
+    assert.doesNotMatch(source, /GH_TOKEN|\/dispatches/i);
   }
 );
