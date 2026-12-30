@@ -14,26 +14,55 @@ def get_cpu_flags():
                     return line.strip()
     except Exception:
         return "cpu_flags_unavailable"
+
     return "cpu_flags_missing"
 
 
-def run_cmd(cmd):
+def _capture_uname():
     try:
-        return subprocess.check_output(cmd, shell=True).decode().strip()
+        return subprocess.check_output(
+            ["uname", "-a"],
+            shell=False,
+            text=True,
+            timeout=10,
+        ).strip()
+    except Exception:
+        return "cmd_failed"
+
+
+def _capture_lsb_release():
+    try:
+        return subprocess.check_output(
+            ["lsb_release", "-a"],
+            shell=False,
+            text=True,
+            timeout=10,
+        ).strip()
+    except Exception:
+        return "cmd_failed"
+
+
+def _capture_pip_freeze():
+    try:
+        return subprocess.check_output(
+            [sys.executable, "-m", "pip", "freeze"],
+            shell=False,
+            text=True,
+            timeout=30,
+        ).strip()
     except Exception:
         return "cmd_failed"
 
 
 def collect_environment():
-    data = {
+    return {
         "python_version": sys.version,
         "platform": platform.platform(),
-        "uname": run_cmd("uname -a"),
-        "lsb_release": run_cmd("lsb_release -a"),
-        "pip_freeze": run_cmd("pip freeze"),
+        "uname": _capture_uname(),
+        "lsb_release": _capture_lsb_release(),
+        "pip_freeze": _capture_pip_freeze(),
         "cpu_flags": get_cpu_flags(),
     }
-    return data
 
 
 def compute_hash(data):
