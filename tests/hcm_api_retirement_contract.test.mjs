@@ -237,16 +237,18 @@ test(
   }
 );
 
-test(
-  "scientific validation workflow has no repository_dispatch trigger",
-  async () => {
-    const source = await read(
-      "../.github/workflows/scientific-validation.yml"
-    );
 
-    assert.doesNotMatch(
-      source,
-      /^\s{2}repository_dispatch:\s*$/m
+test(
+  "legacy scientific-validation workflow is absent from executable workflows",
+  async () => {
+    await assert.rejects(
+      readFile(
+        new URL(
+          "../.github/workflows/scientific-validation.yml",
+          import.meta.url
+        )
+      ),
+      { code: "ENOENT" }
     );
   }
 );
