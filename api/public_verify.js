@@ -1,19 +1,12 @@
 export default async function handler(req, res) {
-  try {
-    const data = await fetch(
-      "https://raw.githubusercontent.com/ahmedpearl/maximal-one/main/artifacts/global_verdict.json"
-    );
+  res.setHeader("Cache-Control", "no-store");
 
-    const json = await data.json();
-
-    return res.json({
-      ok: true,
-      independent: true,
-      verdict: json,
-      source: "github-public"
-    });
-
-  } catch {
-    return res.status(500).json({ ok: false });
-  }
+  return res.status(410).json({
+    ok: false,
+    retired: true,
+    independent: false,
+    verification_status: "NOT_AVAILABLE",
+    reason:
+      "No source-bound verification artifact is published. Independent verification is not established."
+  });
 }
