@@ -8,8 +8,6 @@ on:
   push:
     branches: [ "main", "attractor-evolution", "evolution" ]
   workflow_dispatch:
-  repository_dispatch:
-    types: [external_witness, external_dispatch, external_reproduction]
   pull_request:
     branches: [ "main" ]
   
