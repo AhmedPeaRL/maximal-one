@@ -1,4 +1,5 @@
 name: Primary Sunspot Overwrite Safety Review
+# Exact-commit verification trigger; no runtime behavior change.
 
 on:
   workflow_dispatch:
