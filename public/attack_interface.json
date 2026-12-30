@@ -8,10 +8,11 @@
       "Verify reproducibility independently"
     ],
     "submission": {
-      "method": "repository_dispatch",
-      "payload_limit": 5000
+      "method": "disabled",
+      "payload_limit": 0,
+      "status": "retired"
     },
     "reward": "scientific acknowledgment if system fails"
   },
-  "status": "active"
+  "status": "retired"
 }
