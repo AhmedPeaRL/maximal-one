@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - review/type1-fail-closed-test-contract-20261228
+  workflow_dispatch:
 
 permissions:
   contents: read
