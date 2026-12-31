@@ -100,7 +100,7 @@ def verify_freeze_lock(registry):
 
     if (
         not isinstance(registry_sha256, str)
-        or re.fullmatch(r"[0-9a-fA-F]{64}", registry_sha256) is None
+        or re.fullmatch(r"[0-9a-f]{64}", registry_sha256) is None
     ):
         fail(
             "registry_sha256 must be a SHA-256 digest."
