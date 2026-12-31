@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import re
 import subprocess
 from pathlib import Path
 
@@ -58,6 +59,13 @@ def git_output(*args):
         )
 
 
+def is_full_git_sha(value):
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"[0-9a-fA-F]{40}", value) is not None
+    )
+
+
 def verify_freeze_lock(registry):
     if not FREEZE_LOCK_PATH.exists():
         fail(
@@ -85,13 +93,10 @@ def verify_freeze_lock(registry):
         "registry_sha256"
     )
 
-    if not isinstance(
-        freeze_commit,
-        str,
-    ) or len(freeze_commit) != 40:
+    if not is_full_git_sha(freeze_commit):
         fail(
-            "freeze_commit must be a full 40-character SHA."
-        )
+            "freeze_commit must be a full 40-character hexadecimal SHA."
+    )
 
     if (
         not isinstance(registry_sha256, str)
