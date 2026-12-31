@@ -52,6 +52,22 @@ jobs:
           printf '%s\n' "$result" > "$EVIDENCE_DIR/contract-tests-exit-code.txt"
           exit "$result"
 
+      - name: Run SHA/ref and null-freeze validation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          EVIDENCE_DIR="$RUNNER_TEMP/benchmark-caller-inventory-v3"
+          mkdir -p "$EVIDENCE_DIR"
+          set +e
+          python -m unittest discover \
+            -s tests \
+            -p '*sha_validation.py' \
+            -v 2>&1 | tee "$EVIDENCE_DIR/sha-validation-tests.log"
+          result=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$result" > "$EVIDENCE_DIR/sha-validation-tests-exit-code.txt"
+          exit "$result"
+
       - name: Generate bounded V3 static inventory
         shell: bash
         timeout-minutes: 8
