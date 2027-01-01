@@ -11,6 +11,7 @@ from scripts.benchmark_caller_inventory_v3 import (
     build_inventory,
     scan_python,
     target_for,
+    resolve_branch_name,
 )
 
 TARGET = "analysis/real_lorenz_benchmark.py"
@@ -520,7 +521,44 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
             any(x["kind"] == "dynamic_process_command" for x in unresolved)
         )
         self.assertIsNone(error)
-        
+
+    
+    def test_branch_name_comes_from_github_head_ref(self):
+        self.assertEqual(
+            resolve_branch_name(
+                "refs/heads/review/benchmark-evidence-quarantine-20261228",
+                "review/benchmark-evidence-quarantine-20261228",
+                "",
+            ),
+            "review/benchmark-evidence-quarantine-20261228",
+        )
+
+    def test_mismatched_github_ref_name_is_not_trusted(self):
+        self.assertEqual(
+            resolve_branch_name(
+                "refs/heads/review/expected",
+                "review/different",
+                "",
+            ),
+            "",
+        )
+
+    def test_tag_ref_is_not_reported_as_branch(self):
+        self.assertEqual(
+            resolve_branch_name(
+                "refs/tags/v1.0.0",
+                "v1.0.0",
+                "",
+            ),
+            "",
+        )
+
+    def test_detached_checkout_without_branch_ref_stays_empty(self):
+        self.assertEqual(
+            resolve_branch_name("", "", ""),
+            "",
+        )
+
     def test_variadic_argv_expansion_remains_unresolved(self):
         source = (
             "import subprocess\n"
