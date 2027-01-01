@@ -28,8 +28,31 @@ REQUIRED_DIMENSIONS = (
 )
 
 
+def is_full_git_sha(value):
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"[0-9a-fA-F]{40}", value) is not None
+    )
+
+
 def fail(message):
     raise SystemExit(f"❌ {message}")
+
+
+def require_object(value, label):
+    if not isinstance(value, dict):
+        fail(f"{label} must be a JSON object.")
+    return value
+
+
+def load_json_object(path, label):
+    try:
+        with path.open(encoding="utf-8") as f:
+            value = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        fail(f"Cannot read valid JSON for {label}: {exc}")
+
+    return require_object(value, label)
 
 
 def sha256_file(path):
@@ -59,13 +82,6 @@ def git_output(*args):
         )
 
 
-def is_full_git_sha(value):
-    return (
-        isinstance(value, str)
-        and re.fullmatch(r"[0-9a-fA-F]{40}", value) is not None
-    )
-
-
 def verify_freeze_lock(registry):
     if not FREEZE_LOCK_PATH.exists():
         fail(
@@ -73,10 +89,15 @@ def verify_freeze_lock(registry):
             "NULL_ADEQUACY_FREEZE_LOCK_V1.json."
         )
 
-    with FREEZE_LOCK_PATH.open(
-        encoding="utf-8"
-    ) as f:
-        lock = json.load(f)
+    lock = require_object(
+        lock,
+        "freeze lock",
+    )
+
+    lock = load_json_object(
+        FREEZE_LOCK_PATH,
+        "freeze lock",
+    )
 
     if lock.get("protocol") != (
         "NULL_ADEQUACY_FREEZE_LOCK_V1"
@@ -96,7 +117,9 @@ def verify_freeze_lock(registry):
     if not is_full_git_sha(freeze_commit):
         fail(
             "freeze_commit must be a full 40-character hexadecimal SHA."
-    )
+        )
+
+    freeze_commit = freeze_commit.lower()
 
     if (
         not isinstance(registry_sha256, str)
@@ -119,7 +142,7 @@ def verify_freeze_lock(registry):
     head = git_output(
         "rev-parse",
         "HEAD",
-    )
+    ).lower()
 
     if freeze_commit == head:
         fail(
@@ -206,11 +229,16 @@ def main():
             f"{REGISTRY_PATH}"
         )
 
-    with REGISTRY_PATH.open(
-        encoding="utf-8"
-    ) as f:
-        registry = json.load(f)
+    registry = require_object(
+        registry,
+        "threshold registry",
+    )
 
+    registry = load_json_object(
+        REGISTRY_PATH,
+        "threshold registry",
+    )
+    
     if registry.get("protocol") != (
         "NULL_ADEQUACY_THRESHOLD_REGISTRY_V1"
     ):
@@ -218,9 +246,9 @@ def main():
             "Unexpected threshold registry protocol."
         )
 
-    dimensions = registry.get(
+    dimensions = require_object(
+        registry.get("required_dimensions"),
         "required_dimensions",
-        {},
     )
 
     missing_dimensions = [
@@ -233,6 +261,12 @@ def main():
         fail(
             "Missing required adequacy dimensions: "
             + ", ".join(missing_dimensions)
+        )
+
+    for name in REQUIRED_DIMENSIONS:
+        dimensions[name] = require_object(
+            dimensions[name],
+            f"required_dimensions.{name}",
         )
 
     for name in REQUIRED_DIMENSIONS:
@@ -263,9 +297,9 @@ def main():
             f"{status}"
         )
 
-    prerequisites = registry.get(
+    prerequisites = require_object(
+        registry.get("confirmation_prerequisites"),
         "confirmation_prerequisites",
-        {},
     )
 
     required_prerequisites = (
