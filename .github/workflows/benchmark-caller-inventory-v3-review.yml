@@ -31,6 +31,92 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "Verified commit: $GITHUB_SHA"
 
+      - name: Capture exact-run provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          EVIDENCE_DIR="$RUNNER_TEMP/benchmark-caller-inventory-v3"
+          mkdir -p "$EVIDENCE_DIR"
+
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          workflow_path = Path(
+              ".github/workflows/benchmark-caller-inventory-v3-review.yml"
+          )
+
+          workflow_sha256 = hashlib.sha256(
+              workflow_path.read_bytes()
+          ).hexdigest()
+
+          tree_sha = subprocess.check_output(
+              ["git", "rev-parse", "HEAD^{tree}"],
+              text=True,
+          ).strip()
+
+          checkout_head = subprocess.check_output(
+              ["git", "rev-parse", "HEAD"],
+              text=True,
+          ).strip()
+
+          checkout_clean = not bool(
+              subprocess.check_output(
+                  ["git", "status", "--porcelain"],
+                  text=True,
+              ).strip()
+          )
+
+          evidence = {
+              "protocol": "HCM_GITHUB_ACTIONS_RUN_PROVENANCE_V1",
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "commit_sha": os.environ["GITHUB_SHA"],
+              "checkout_head": checkout_head,
+              "tree_sha": tree_sha,
+              "ref": os.environ["GITHUB_REF"],
+              "event_name": os.environ["GITHUB_EVENT_NAME"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "workflow_ref": os.environ["GITHUB_WORKFLOW_REF"],
+              "workflow_sha": os.environ.get("GITHUB_WORKFLOW_SHA"),
+              "workflow_file": str(workflow_path),
+              "workflow_file_sha256": workflow_sha256,
+              "checkout_clean": checkout_clean,
+          }
+
+          if checkout_head != evidence["commit_sha"]:
+              raise SystemExit(
+                  "Provenance failure: checkout HEAD differs from GITHUB_SHA"
+              )
+
+          if not checkout_clean:
+              raise SystemExit(
+                  "Provenance failure: checkout is not clean"
+              )
+
+          output = (
+              Path(os.environ["RUNNER_TEMP"])
+              / "benchmark-caller-inventory-v3"
+              / "run-provenance.json"
+          )
+
+          output.write_text(
+              json.dumps(
+                  evidence,
+                  indent=2,
+                  sort_keys=True,
+              ) + "\n",
+              encoding="utf-8",
+          )
+
+          print(json.dumps(evidence, indent=2, sort_keys=True))
+          PY
+
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
