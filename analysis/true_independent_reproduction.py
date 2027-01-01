@@ -1,11 +1,74 @@
 import subprocess
 import tempfile
 import os
+import re
 import hashlib
 import json
 import shutil
 
 REPO_URL = "https://github.com/ahmedpearl/maximal-one.git"
+
+
+def is_full_git_sha(value):
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"[0-9a-fA-F]{40}", value) is not None
+    )
+
+def is_supported_github_ref(value):
+    if not isinstance(value, str):
+        return False
+
+    allowed_shape = (
+        (
+            value.startswith("refs/heads/")
+            and len(value) > len("refs/heads/")
+        )
+        or (
+            value.startswith("refs/tags/")
+            and len(value) > len("refs/tags/")
+        )
+        or (
+            re.fullmatch(
+                r"refs/pull/[0-9]+/merge",
+                value,
+            ) is not None
+        )
+    )
+
+    if not allowed_shape:
+        return False
+
+    # Enforce Git ref-format restrictions without spawning a process.
+    if value == "@" or value.endswith((".", "/")):
+        return False
+
+    if value.startswith("/") or "//" in value or ".." in value:
+        return False
+
+    if "@{" in value:
+        return False
+
+    if any(
+        ord(char) <= 32
+        or ord(char) == 127
+        or char in "~^:?*[\\\\"
+        for char in value
+    ):
+        return False
+
+    components = value.split("/")
+
+    if any(
+        not component
+        or component.startswith(".")
+        or component.endswith(".lock")
+        for component in components
+    ):
+        return False
+
+    return True
+
 
 VOLATILE_KEYS = {
     "timestamp",
@@ -22,25 +85,102 @@ def sha256_text(data):
         data.encode("utf-8")
     ).hexdigest()
 
-def run_fresh_clone():
+def run_fresh_clone(target, ref):
+    if not is_full_git_sha(target):
+        raise RuntimeError(
+            "A full 40-character hexadecimal target SHA is required."
+        )
+
+    if not is_supported_github_ref(ref):
+        raise RuntimeError(
+            "GITHUB_REF is missing or is not a supported GitHub event ref."
+        )
+
+    target = target.lower()
+
     tmp = tempfile.mkdtemp(
         prefix="maximal_one_reproduction_"
     )
 
-    print("Cloning fresh repository...")
+    try:
+        print("Cloning fresh repository...")
 
-    subprocess.run(
-        [
-            "git",
-            "clone",
-            "--filter=blob:none",
-            REPO_URL,
-            tmp,
-        ],
-        check=True,
-    )
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "--filter=blob:none",
+                REPO_URL,
+                tmp,
+            ],
+            check=True,
+        )
 
-    return tmp
+        fetched_ref = "refs/hcm/event"
+
+        print("Fetching exact workflow event ref:", ref)
+
+        subprocess.run(
+            [
+                "git",
+                "fetch",
+                "--no-tags",
+                "origin",
+                f"+{ref}:{fetched_ref}",
+            ],
+            cwd=tmp,
+            check=True,
+        )
+
+        print("Verifying target commit belongs to event ref...")
+
+        subprocess.run(
+            [
+                "git",
+                "merge-base",
+                "--is-ancestor",
+                target,
+                fetched_ref,
+            ],
+            cwd=tmp,
+            check=True,
+        )
+
+        subprocess.run(
+            [
+                "git",
+                "checkout",
+                "--detach",
+                target,
+            ],
+            cwd=tmp,
+            check=True,
+        )
+
+        actual_head = subprocess.check_output(
+            [
+                "git",
+                "rev-parse",
+                "HEAD",
+            ],
+            cwd=tmp,
+            text=True,
+        ).strip().lower()
+
+        if actual_head != target:
+            raise RuntimeError(
+                "Fresh checkout HEAD does not match "
+                "the required GITHUB_SHA."
+            )
+
+        print("Verified exact checkout commit:", actual_head)
+
+        return tmp
+
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+
 
 def normalize_object(obj):
     if isinstance(obj, dict):
@@ -233,58 +373,47 @@ def compare():
         local_norm
     )
 
+    target = os.environ.get(
+        "GITHUB_SHA"
+    )
+
+    if not target:
+        raise RuntimeError(
+            "GITHUB_SHA is required for independent "
+            "reproduction. Refusing to reproduce an "
+            "unspecified repository state."
+        )
+
+    if not is_full_git_sha(target):
+        raise RuntimeError(
+            "GITHUB_SHA must be a full 40-character "
+            "hexadecimal commit SHA."
+        )
+
+    target = target.lower()
+
+    ref = os.environ.get(
+        "GITHUB_REF"
+    )
+
+    if not ref:
+        raise RuntimeError(
+            "GITHUB_REF is required for independent "
+            "reproduction. Refusing to use the default branch."
+        )
+
+    if not is_supported_github_ref(ref):
+        raise RuntimeError(
+            "GITHUB_REF is not an accepted GitHub event ref."
+        )
+
     external_repo = None
 
     try:
-        external_repo = run_fresh_clone()
-
-        target = os.environ.get(
-            "GITHUB_SHA"
+        external_repo = run_fresh_clone(
+            target,
+            ref,
         )
-
-        if target:
-            print(
-                "Checking out exact workflow commit:",
-                target,
-            )
-
-            subprocess.run(
-                [
-                    "git",
-                    "checkout",
-                    target,
-                ],
-                cwd=external_repo,
-                check=True,
-            )
-
-            actual_head = subprocess.check_output(
-                [
-                    "git",
-                    "rev-parse",
-                    "HEAD",
-                ],
-                cwd=external_repo,
-                text=True,
-            ).strip()
-
-            if actual_head != target:
-                raise RuntimeError(
-                    "Fresh checkout HEAD does not match "
-                    "the required GITHUB_SHA."
-                )
-
-            print(
-                "Verified exact checkout commit:",
-                actual_head,
-            )
-
-        if not target:
-            raise RuntimeError(
-                "GITHUB_SHA is required for independent "
-                "reproduction. Refusing to reproduce an "
-                "unspecified repository state."
-            )
 
         external_raw = run_pipeline(
             external_repo
