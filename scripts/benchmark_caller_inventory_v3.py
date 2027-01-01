@@ -678,21 +678,24 @@ def resolve_branch_name(
     """Resolve a branch name without mistaking tags for branches."""
     prefix = "refs/heads/"
 
-    if github_ref.startswith(prefix):
-        branch_from_ref = github_ref[len(prefix):]
+    if not github_ref:
+        return local_branch
 
-        if not branch_from_ref:
-            return ""
+    if not github_ref.startswith(prefix):
+        return ""
 
-        if (
-            github_ref_name
-            and github_ref_name != branch_from_ref
-        ):
-            return ""
+    branch_from_ref = github_ref[len(prefix):]
 
-        return branch_from_ref
+    if not branch_from_ref:
+        return ""
 
-    return local_branch
+    if (
+        github_ref_name
+        and github_ref_name != branch_from_ref
+    ):
+        return ""
+
+    return branch_from_ref
 
 
 def git_metadata(root: Path) -> tuple[list[str], str, str]:
