@@ -553,6 +553,16 @@ class BenchmarkCallerInventoryV3Tests(unittest.TestCase):
             "",
         )
 
+    def test_tag_ref_does_not_fall_back_to_local_branch(self):
+        self.assertEqual(
+            resolve_branch_name(
+                "refs/tags/v1.0.0",
+                "v1.0.0",
+                "review/stale-local-branch",
+            ),
+            "",
+        )
+
     def test_detached_checkout_without_branch_ref_stays_empty(self):
         self.assertEqual(
             resolve_branch_name("", "", ""),
