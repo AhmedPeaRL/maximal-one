@@ -65,6 +65,10 @@ jobs:
             -v 2>&1 | tee "$EVIDENCE_DIR/sha-validation-tests.log"
           result=${PIPESTATUS[0]}
           set -e
+          if [ "$result" -eq 0 ] && ! grep -Eq '^Ran [1-9][0-9]* tests? in ' "$EVIDENCE_DIR/sha-validation-tests.log"; then
+            printf '%s\n' "ERROR: SHA/ref test discovery found zero tests; refusing a false PASS." | tee -a "$EVIDENCE_DIR/sha-validation-tests.log"
+            result=1
+          fi
           printf '%s\n' "$result" > "$EVIDENCE_DIR/sha-validation-tests-exit-code.txt"
           exit "$result"
 
