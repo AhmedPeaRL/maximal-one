@@ -92,7 +92,7 @@ jobs:
 
       - name: Install locked dependencies
         run: python -m pip install --require-hashes -r requirements-lock.txt
-
+     
       - name: Compile audit and ledger tools
         run: |
           set -euo pipefail
@@ -101,13 +101,21 @@ jobs:
             scripts/generate_type1_occurrence_ledger.py \
             scripts/type1_occurrence_classifier.py \
             tests/test_type1_governance_binary_scan.py \
-            tests/test_type1_governance_generated_exclusions.py
+            tests/test_type1_governance_generated_exclusions.py \
+            tests/test_type1_governance_inventory_occurrence_local.py \
+            tests/test_type1_occurrence_ledger.py
 
       - name: Test binary-safe governance inventory scanning
         run: python -m unittest tests.test_type1_governance_binary_scan
 
       - name: Test generated-evidence exclusions
         run: python -m unittest tests.test_type1_governance_generated_exclusions
+
+      - name: Test occurrence-local inventory behavior
+        run: python -m unittest tests.test_type1_governance_inventory_occurrence_local
+
+      - name: Test occurrence-ledger reconciliation
+        run: python -m unittest tests.test_type1_occurrence_ledger
 
       - name: Generate inventories for the requested target and main commits
         shell: bash
