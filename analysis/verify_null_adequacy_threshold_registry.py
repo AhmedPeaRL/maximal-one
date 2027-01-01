@@ -89,11 +89,6 @@ def verify_freeze_lock(registry):
             "NULL_ADEQUACY_FREEZE_LOCK_V1.json."
         )
 
-    lock = require_object(
-        lock,
-        "freeze lock",
-    )
-
     lock = load_json_object(
         FREEZE_LOCK_PATH,
         "freeze lock",
@@ -228,11 +223,6 @@ def main():
             f"Missing threshold registry: "
             f"{REGISTRY_PATH}"
         )
-
-    registry = require_object(
-        registry,
-        "threshold registry",
-    )
 
     registry = load_json_object(
         REGISTRY_PATH,
