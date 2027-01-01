@@ -16,6 +16,7 @@ import json
 import stat
 import subprocess
 import time
+import os
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
@@ -669,11 +670,67 @@ def build_inventory(
     return payload, exit_code
 
 
+def resolve_branch_name(
+    github_ref: str,
+    github_ref_name: str,
+    local_branch: str,
+) -> str:
+    """Resolve a branch name without mistaking tags for branches."""
+    prefix = "refs/heads/"
+
+    if github_ref.startswith(prefix):
+        branch_from_ref = github_ref[len(prefix):]
+
+        if not branch_from_ref:
+            return ""
+
+        if (
+            github_ref_name
+            and github_ref_name != branch_from_ref
+        ):
+            return ""
+
+        return branch_from_ref
+
+    return local_branch
+
+
 def git_metadata(root: Path) -> tuple[list[str], str, str]:
-    listing = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True).stdout
-    paths = sorted(p.decode("utf-8", "surrogateescape") for p in listing.split(b"\0") if p)
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
-    branch = subprocess.run(["git", "branch", "--show-current"], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
+    listing = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    ).stdout
+
+    paths = sorted(
+        p.decode("utf-8", "surrogateescape")
+        for p in listing.split(b"\0")
+        if p
+    )
+
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+    local_branch = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+    branch = resolve_branch_name(
+        os.environ.get("GITHUB_REF", ""),
+        os.environ.get("GITHUB_REF_NAME", ""),
+        local_branch,
+    )
+
     return paths, head, branch
 
 
